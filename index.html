@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runcom: one agent runs the others. A free macOS terminal for Claude Code and Codex</title>
+<meta name="description" content="Runcom is a free, open-source (Apache-2.0) macOS terminal for Apple silicon. One coding agent leads and runs the others in side-by-side tiles, and you see every one at once. New, by one maintainer.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Runcom: one agent runs the others">
+<meta property="og:description" content="A free, open-source macOS terminal where one coding agent leads and runs the others in side-by-side tiles. Apple silicon. New, by one maintainer.">
+<meta property="og:url" content="https://runcom.sh/">
+<meta property="og:image" content="https://runcom.sh/assets/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The Runcom icon: an orange lead tile beside three smaller helper tiles">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  --bg:#0a0a0b; --panel:#111113; --panel2:#17171a; --line:#2a2a30;
+  --text:#ececee; --muted:#a6a6ae; --accent:#ff8a1f; --ink:#0b0b0c;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Monaco,"Cascadia Code",Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--text);-webkit-text-size-adjust:100%}
+body{margin:0;font:400 .9375rem/1.65 var(--mono);background:var(--bg)}
+strong,b{font-weight:600}
+a{color:var(--accent);text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--ink);padding:.6rem 1rem;z-index:10;font-weight:700}
+.skip:focus{left:0}
+.wrap{width:min(1180px,100% - 2.5rem);margin-inline:auto}
+header.top{padding:1.25rem 0}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.7rem;color:var(--text);text-decoration:none;font:700 1.35rem var(--mono);letter-spacing:-.01em}
+.brand img{width:34px;height:34px;display:block}
+.brand .us{color:var(--accent)}
+nav ul{display:flex;gap:1.4rem;margin:0;padding:0;list-style:none;flex-wrap:wrap;font-size:.875rem}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover{color:var(--text);text-decoration:underline}
+h1,h2,h3{font-family:var(--mono);line-height:1.2;letter-spacing:-.03em;margin:0}
+.hero{padding:1.5rem 0 3rem}
+.hero .top2{display:grid;gap:2rem}
+.hero h1{font-size:clamp(1.7rem,7.2vw,3rem);font-weight:700}
+.hero h1 .a{color:var(--accent);display:block}
+.lede{font-size:1rem;color:var(--text);margin:1.1rem 0 0;max-width:62ch}
+.lede2{color:var(--muted);margin:.6rem 0 0}
+.cta{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;align-items:center;margin:1.4rem 0 0}
+.btn{display:inline-block;background:var(--accent);color:var(--ink);font:700 .95rem var(--mono);padding:.85rem 1.4rem;border-radius:10px;text-decoration:none;border:2px solid var(--accent)}
+.btn:hover{background:#ffa04a;border-color:#ffa04a}
+.cta small{color:var(--muted);font-size:.8125rem}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 .85rem/1.65 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;overflow-x:auto;color:var(--text)}
+pre .c{color:var(--muted)} pre .p{color:var(--accent);user-select:none}
+.install pre{font-size:.8rem}
+.install p{margin:.6rem 0 0;font-size:.8125rem;color:var(--muted)}
+.shot{margin:2rem 0 0}
+.shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);box-shadow:0 30px 80px -30px rgba(255,138,31,.25)}
+.shot a{display:block}
+figcaption{font-size:.8125rem;color:var(--muted);margin-top:.7rem;max-width:80ch}
+section{padding:4rem 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(1.4rem,3.2vw,1.9rem);margin-bottom:1rem}
+section .intro{max-width:68ch;color:var(--muted);margin:0 0 2rem}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:1.2rem;counter-reset:s}
+.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.3rem}
+.steps li::before{content:counter(s);display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:8px;background:var(--accent);color:var(--ink);font:700 1rem var(--mono);margin-bottom:.8rem}
+.steps h3{font-size:1.05rem;margin-bottom:.5rem}
+.steps p{margin:.4rem 0 0;color:var(--muted)}
+.steps code{white-space:nowrap}
+.steps code,.inl{font:400 .9em var(--mono);background:var(--panel2);padding:.1em .4em;border-radius:5px;color:var(--text)}
+.split{display:grid;gap:2rem;margin-top:2rem}
+.sheet{font-family:var(--sans);background:#1d1d20;border:1px solid #3a3a40;border-radius:14px;padding:1.4rem;max-width:30rem;box-shadow:0 20px 60px -20px #000}
+.sheet .q{font:700 1.05rem/1.35 var(--sans);margin:0 0 .6rem}
+.sheet p{margin:.55rem 0;font-size:.92rem;line-height:1.5;color:#d6d6da}
+.sheet .meta{color:var(--muted);font-size:.85rem}
+.sheet .chk{display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;margin:.9rem 0}
+.sheet .box{flex:none;width:1rem;height:1rem;border:1.5px solid #8a8a92;border-radius:4px;margin-top:.2rem}
+.sheet .btns{display:flex;gap:.6rem;justify-content:flex-end;margin-top:1rem;flex-wrap:wrap}
+.sheet .b{font:600 .92rem var(--sans);padding:.5rem 1rem;border-radius:8px;border:1px solid #55555c;background:#2a2a2e;color:var(--text)}
+.sheet .b.def{border:2px solid var(--accent)}
+.note{font-size:.8125rem;color:var(--muted);margin-top:.8rem;max-width:34rem}
+ul.plain{margin:0;padding:0;list-style:none;display:grid;gap:.9rem}
+ul.plain li{padding-left:1.3rem;position:relative}
+ul.plain li::before{content:"";position:absolute;left:0;top:.65em;width:.5rem;height:.5rem;border-radius:2px;background:var(--accent)}
+ul.plain strong{color:var(--text)}
+.name p{max-width:66ch;font-size:1rem}
+.name .rename{font-size:.95rem;color:var(--text);margin:0 0 1rem}
+.links{display:flex;flex-wrap:wrap;gap:.7rem 1.4rem;margin:1.2rem 0 0;padding:0;list-style:none}
+footer{border-top:1px solid var(--line);padding:2.5rem 0 3rem;color:var(--muted);font-size:.8125rem}
+footer p{margin:.5rem 0;max-width:72ch}
+footer .quiet{color:var(--muted);font-size:.8125rem;margin:0 0 1.2rem}
+footer .f1{color:var(--text);font-size:.875rem}
+@media (min-width:760px){
+  .split{grid-template-columns:1fr 1fr;align-items:start}
+}
+@media (min-width:1000px){
+  .steps{grid-template-columns:repeat(3,1fr)}
+  .hero .top2{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:end;gap:3rem}
+}
+@keyframes blink{50%{opacity:0}}
+.cur{animation:blink 1.2s steps(1) infinite}
+@media (prefers-reduced-motion:reduce){.cur{animation:none}*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+
+<link rel="canonical" href="https://runcom.sh/">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<meta property="og:site_name" content="Runcom">
+<meta name="twitter:title" content="Runcom: one agent runs the others">
+<meta name="twitter:description" content="A free, open-source macOS terminal where one coding agent leads and runs the others in side-by-side tiles. Apple silicon. New, by one maintainer.">
+<meta name="twitter:image" content="https://runcom.sh/assets/social-preview.png">
+<meta name="twitter:image:alt" content="The Runcom icon: an orange lead tile beside three smaller helper tiles">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Runcom, back to the top"><img src="assets/icon.svg" width="34" height="34" alt=""><span>runcom<span class="us cur" aria-hidden="true">_</span></span></a>
+    <nav aria-label="Page"><ul>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#control">Your control</a></li>
+      <li><a href="#open">Open source</a></li>
+    </ul></nav>
+  </div>
+</header>
+
+<main id="main">
+<div id="top" class="hero">
+  <div class="wrap">
+    <div class="top2">
+      <div>
+        <h1>One agent <span class="a">runs the others.</span></h1>
+        <p class="lede">A free, open-source terminal for macOS. One coding agent leads: it opens helpers in side-by-side tiles, briefs them and collects their reports, while you see every agent at once.</p>
+        <p class="lede2">New, by one maintainer, for Macs with Apple silicon.</p>
+        <div class="cta">
+          <a class="btn" href="https://github.com/venk-hub/runcom/releases/latest">Download for macOS</a>
+          <small>Free · Apache-2.0 · Apple silicon</small>
+        </div>
+      </div>
+      <div class="install">
+        <pre tabindex="0" aria-label="Install and first run, three commands"><span class="p">$ </span>shasum -a 256 -c SHA256SUMS
+<span class="p">$ </span>open -a Runcom
+<span class="p">$ </span>cd ~/your-project &amp;&amp; runcom init</pre>
+        <p>Check the download, drag Runcom to Applications and open it, then set up a project. <a href="https://github.com/venk-hub/runcom#install">Full steps</a></p>
+      </div>
+    </div>
+    <figure class="shot">
+      <a href="assets/product.jpg"><picture>
+        <source media="(max-width:759px)" srcset="assets/panel.jpg" width="766" height="1200">
+        <img src="assets/product.jpg" width="2360" height="1280" alt="Runcom in the Void look: four tiles in a grid. The lead tile runs claude; the tile named tests shows a failed test; the tile named docs asks 'Allow edit docs/cart.md?' with a needs you badge; the tile named review is marked done. The toolbar counts '2 waiting (1 failed)'. On narrow screens only the Overview list from this window is shown.">
+      </picture></a>
+      <figcaption>A staged demo: the tiles run a scripted stand-in, not a real agent session. Each tile's title bar says working, done, failed or needs you, and the pill at the top right is the count. On a phone this is a crop of the Overview list; tap it for the full window.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<section id="how" aria-labelledby="h-how">
+  <div class="wrap">
+    <h2 id="h-how">How it works</h2>
+    <p class="intro">Every tile is your own login shell. Runcom adds a <span class="inl">runcom</span> command inside each one, so an agent in one tile can use the others.</p>
+    <ol class="steps">
+      <li>
+        <h3>Set up once</h3>
+        <p>Open your project (<code>⌘P</code>) and run <code>runcom init</code>. It adds a short working agreement to <code>AGENTS.md</code> and <code>CLAUDE.md</code> and touches nothing else. <code>--remove</code> takes it out again.</p>
+      </li>
+      <li>
+        <h3>Ask in plain words</h3>
+        <p>Start Claude Code as usual and say: <em>“Use the other panes: run the tests in one, and have a second agent write the docs while you fix the bug.”</em></p>
+      </li>
+      <li>
+        <h3>Stay the reviewer</h3>
+        <p>One count, <code>● N need you</code>, covers every tab and project. <code>⌘J</code> jumps to the next tile waiting for you.</p>
+      </li>
+    </ol>
+    <div class="split">
+      <div>
+        <h3 style="font-size:1.1rem;margin-bottom:.8rem">What the agent types</h3>
+        <pre tabindex="0" aria-label="Commands an agent uses to drive other tiles"><span class="p">$ </span>runcom new --name tests
+<span class="p">$ </span>runcom run 2 npm test
+<span class="p">$ </span>runcom start cx codex --task task.txt --trust
+<span class="p">$ </span>runcom wait 2,3,4
+<span class="p">$ </span>runcom inbox --wait --count 3</pre>
+        <p class="note">Open a tile, run a command and get its output and exit code, start a helper with a brief, wait for them (it stops early if one is blocked or failed), collect the reports. <span class="inl">runcom help</span> lists the rest.</p>
+      </div>
+      <div>
+        <h3 style="font-size:1.1rem;margin-bottom:.8rem">And you can read it all</h3>
+        <ul class="plain">
+          <li><strong>Overview (<code>⌘I</code>):</strong> every tile in every tab and project, its state and what it was last asked.</li>
+          <li><strong>Projects, tabs, tiles:</strong> work in other projects keeps running, and <code>● 2 elsewhere</code> tells you when one needs you.</li>
+          <li><strong>A journal:</strong> after a crash or restart, <em>Resume all</em> shows where each agent was and types its resume command for you to run with ↵.</li>
+        </ul>
+      </div>
+    </div>
+    <figure class="shot">
+      <a href="assets/overview.jpg"><img src="assets/overview.jpg" width="2360" height="1280" loading="lazy" alt="The same demo with the Overview open on the right. It lists four tiles: docs needs you ('Allow edit docs/cart.md?'), tests has an error ('1 test failed: applies the coupon after tax'), claude is working and driving #3 #4 #5, review is done. Each row shows what the tile was last asked and who drives it."></a>
+      <figcaption>The Overview (⌘I) from the same staged demo: each row is a tile with its state, what it was last asked and who is driving it.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="control" aria-labelledby="h-control">
+  <div class="wrap">
+    <h2 id="h-control">What you stay in control of</h2>
+    <p class="intro">Before an agent reads or controls a tile it did not open itself, Runcom asks you. This is the question as written in the app, shown here as HTML.</p>
+    <div class="split">
+      <div>
+        <div class="sheet" role="img" aria-label="The control question. Let Claude #1 take control of #2 tests and #3 docs? Buttons: Let it take control, and Not now, which is the default.">
+          <p class="q" aria-hidden="true">Let Claude #1 take control of #2 “tests” and #3 “docs”?</p>
+          <p aria-hidden="true">Claude #1 wants to type into #2 “tests” and #3 “docs”, read what they show, run commands there, and rename, move or close them, as if you were doing it yourself. This lasts until you quit Runcom. Claude #1 also gets what they have: their messages, the tiles they opened, and anything they are allowed to control.</p>
+          <p aria-hidden="true">Only say yes if you asked Claude #1 to use other tiles as helpers.</p>
+          <p class="meta" aria-hidden="true">Asked about: #2 “tests” (zsh in ~/proj); #3 “docs” (zsh in ~/proj).<br>Asking: Claude #1 (claude in ~/proj).</p>
+          <div class="chk" aria-hidden="true"><span class="box"></span><span>Also let it take control of the other tiles in this tab</span></div>
+          <div class="btns" aria-hidden="true"><span class="b">Let it take control</span><span class="b def">Not now</span></div>
+        </div>
+        <p class="note">“Not now” is the default: Return and Esc refuse. These questions cover how agents drive tiles through Runcom; they do not limit what an agent does with its own tools.</p>
+      </div>
+      <ul class="plain">
+        <li><strong>Reading and controlling are separate questions,</strong> and the sheet names the tiles and what runs in them.</li>
+        <li><strong>Your answer lasts until you quit Runcom.</strong> Say no and the same request can't ask again for a minute.</li>
+        <li><strong>You see who is driving:</strong> a driving tile lists what it controls, a driven tile shows <code>⌁ driven by #1</code>.</li>
+        <li><strong>Reports show where they came from:</strong> each message in <code>runcom inbox</code> is (verified) or (UNVERIFIED).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="name" class="name" aria-labelledby="h-name">
+  <div class="wrap">
+    <h2 id="h-name">The name</h2>
+    <p class="rename"><strong>Runcom is the new name of GridTerm: same project, same maintainer.</strong></p>
+    <p>RUNCOM was a program written for CTSS around 1963 that ran a list of commands for you, and it is traced as the origin of the “rc” in file names like <span class="inl">.bashrc</span>. Runcom borrows the name for the same idea: one place that runs commands on your behalf.</p>
+  </div>
+</section>
+
+<section id="open" aria-labelledby="h-open">
+  <div class="wrap">
+    <h2 id="h-open">Open source</h2>
+    <p class="intro" style="margin-bottom:0">Free software under the Apache License 2.0, provided as is, without warranty. Check the download against <span class="inl">SHA256SUMS</span> or build it yourself (Node.js 22.12 or newer and Xcode command line tools).</p>
+    <ul class="links">
+      <li><a href="https://github.com/venk-hub/runcom">Source on GitHub</a></li>
+      <li><a href="https://github.com/venk-hub/runcom/releases/latest">Latest release</a></li>
+      <li><a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md">Security policy</a> (report problems privately)</li>
+      <li><a href="https://github.com/venk-hub/runcom/blob/main/LICENSE">Apache-2.0 licence</a></li>
+      <li><a href="https://github.com/venk-hub/runcom/blob/main/CHANGELOG.md">Changelog</a></li>
+    </ul>
+    <pre tabindex="0" aria-label="Build from source" style="margin-top:1.4rem;max-width:36rem"><span class="p">$ </span>git clone https://github.com/venk-hub/runcom.git &amp;&amp; cd runcom
+<span class="p">$ </span>npm ci &amp;&amp; npm start</pre>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="quiet">Agents you run in Runcom can run commands as you. Read <a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md">the limits</a> and <a href="https://github.com/venk-hub/runcom/blob/main/LEGAL.md">the licence</a> before you use it.</p>
+    <p class="f1">Runcom was first published as GridTerm (versions 1.0 to 1.2). It is not affiliated with gridterm.com or its owner.</p>
+    <p>Claude, Claude Code and Anthropic belong to Anthropic PBC. Codex and OpenAI belong to OpenAI. Apple and macOS belong to Apple Inc. They are named only to say what Runcom works with; Runcom is not affiliated with, endorsed by or sponsored by any of them.</p>
+    <p>Free software, provided as is, without warranty, under the Apache License 2.0. <a href="https://github.com/venk-hub/runcom/blob/main/PRIVACY.md">Privacy</a>. The release is signed with a Developer ID and notarized by Apple. <span data-privacy-line>This page has no scripts, cookies, trackers or external requests.</span></p>
+  </div>
+</footer>
+</body>
+</html>
