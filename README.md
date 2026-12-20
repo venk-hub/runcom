@@ -19,8 +19,7 @@
 
 > **Runcom was called GridTerm before version 1.3.0.** Coming from GridTerm? Your sessions, saved tabs and settings carry over: see [Upgrading from GridTerm](#upgrading-from-gridterm).
 
-> **Apple silicon Macs only, and not signed by Apple yet:** macOS blocks the first open, and the
-> [Install](#install) section shows the one-time steps. One maintainer; 1.2 has had little hand testing.
+> **Apple silicon Macs only.** The download is signed with a Developer ID and notarized by Apple. One maintainer; 1.3 has had little hand testing.
 
 Runcom is free software under the [Apache License 2.0](LICENSE), provided as is with no warranty (sections 7 and 8 of the licence). AI agents you run can act as you: read [LEGAL.md](LEGAL.md) before you let one drive your terminals ([privacy](PRIVACY.md)). Runcom was first published as GridTerm (versions 1.0 to 1.2). It is not affiliated with gridterm.com or its owner. This version sends nothing. A future version may offer anonymous usage statistics as an opt-in, off by default; it will ask before it sends anything, and people already using Runcom will be asked too.
 
@@ -60,31 +59,9 @@ described on this page).
    renamed it, for example to `… (1).dmg`), don't open it.
 3. Open the DMG and drag **Runcom** into **Applications**.
 
-**Runcom is not signed or notarized by Apple yet**, so macOS blocks it the first time. A signed and notarized
-build is coming. Until then, allow it once in System Settings:
+4. Open Runcom from Applications. The first time, macOS asks whether to open an app downloaded from the internet: click **Open**.
 
-1. Double-click Runcom in Applications. macOS refuses to open it. Close that message (don't move the app to the
-   Trash).
-2. Open **System Settings → Privacy & Security** and scroll down to **Security**.
-3. Next to the message about Runcom, click **Open Anyway**. The button is there for about an hour after you
-   tried to open the app.
-4. If asked, enter your login password. When the warning appears again, click **Open**.
-
-From then on Runcom opens like any other app. These are Apple's steps:
-[Safely open apps on your Mac](https://support.apple.com/en-us/102445) and
-[Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
-Apple warns that software "that hasn't been signed and notarized may expose your computer and personal
-information to malware", so only do this if you trust where the download came from. The source is in this
-repository, you can check the DMG against `SHA256SUMS` (step 2), and you can [build it yourself](#build-from-source).
-Right-click → Open, the old way, no longer works on macOS 15 and later
-([Apple Developer News, 6 Aug 2024](https://developer.apple.com/news/?id=saqachfa)).
-
-**From the Terminal** (any macOS version): remove the download quarantine flag, then open the app normally.
-This is a standard macOS command, though Apple's guides above don't describe it:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Runcom.app
-```
+Runcom is signed with a Developer ID and notarized by Apple. Notarization is an automated check by Apple for known malware; it is not a review of what the app does. You can check the download against `SHA256SUMS` (step 2), read the source in this repository, or [build it yourself](#build-from-source).
 
 ### Upgrading from GridTerm
 
