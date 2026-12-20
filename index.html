@@ -34,7 +34,7 @@ a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
 .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--ink);padding:.6rem 1rem;z-index:10;font-weight:700}
 .skip:focus{left:0}
-.wrap{width:min(1180px,100% - 2.5rem);margin-inline:auto}
+.wrap{width:min(1360px,100% - 2.5rem);margin-inline:auto}
 header.top{padding:1.25rem 0}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:.7rem;color:var(--text);text-decoration:none;font:700 1.35rem var(--mono);letter-spacing:-.01em}
@@ -64,7 +64,13 @@ pre .c{color:var(--muted)} pre .p{color:var(--accent);user-select:none}
 figcaption{font-size:.8125rem;color:var(--muted);margin-top:.7rem;max-width:80ch}
 section{padding:4rem 0;border-top:1px solid var(--line)}
 section h2{font-size:clamp(1.4rem,3.2vw,1.9rem);margin-bottom:1rem}
-section .intro{max-width:68ch;color:var(--muted);margin:0 0 2rem}
+/* one system for text sections: heading left, text right; the right column starts where the hero's right column starts */
+.shead{display:grid;gap:1rem 3rem;margin:0 0 2rem}
+.shead h2{margin:0}
+.shead p{margin:0;max-width:66ch;color:var(--text)}
+.shead .lead{margin-top:1rem}
+.shead .body>*+*{margin-top:1.4rem}
+.shead .body pre{max-width:none}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:1.2rem;counter-reset:s}
 .steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.3rem}
 .steps li::before{content:counter(s);display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:8px;background:var(--accent);color:var(--ink);font:700 1rem var(--mono);margin-bottom:.8rem}
@@ -87,18 +93,29 @@ ul.plain{margin:0;padding:0;list-style:none;display:grid;gap:.9rem}
 ul.plain li{padding-left:1.3rem;position:relative}
 ul.plain li::before{content:"";position:absolute;left:0;top:.65em;width:.5rem;height:.5rem;border-radius:2px;background:var(--accent)}
 ul.plain strong{color:var(--text)}
-.name p{max-width:66ch;font-size:1rem}
-.name .rename{font-size:.95rem;color:var(--text);margin:0 0 1rem}
-.links{display:flex;flex-wrap:wrap;gap:.7rem 1.4rem;margin:1.2rem 0 0;padding:0;list-style:none}
-footer{border-top:1px solid var(--line);padding:2.5rem 0 3rem;color:var(--muted);font-size:.8125rem}
-footer p{margin:.5rem 0;max-width:72ch}
-footer .quiet{color:var(--muted);font-size:.8125rem;margin:0 0 1.2rem}
-footer .f1{color:var(--text);font-size:.875rem}
+.links{display:grid;gap:.7rem;margin:0;padding:0;list-style:none}
+.links a{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);text-decoration:none}
+.links a::after{content:"\2192" / "";color:var(--accent)}
+.links a:hover{border-color:var(--accent)}
+.links li:last-child:nth-child(odd){grid-column:1/-1}
+.links small{display:block;color:var(--muted);font-size:.78rem;margin-top:.15rem}
+footer{border-top:1px solid var(--line);padding:2rem 0 3rem;color:var(--muted);font-size:.8125rem}
+footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
+.fbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem 2rem;padding-bottom:1.5rem;margin-bottom:1.5rem;border-bottom:1px solid var(--line)}
+.fbar .brand{font-size:1.1rem}
+.fbar .brand img{width:26px;height:26px}
+.flinks{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin:0;padding:0;list-style:none;font-size:.875rem}
+.flinks a{color:var(--muted)}
+.flinks a:hover{color:var(--text)}
+.fcols{display:grid;gap:0 3rem}
 @media (min-width:760px){
   .split{grid-template-columns:1fr 1fr;align-items:start}
+  .links{grid-template-columns:1fr 1fr}
 }
 @media (min-width:1000px){
   .steps{grid-template-columns:repeat(3,1fr)}
+  .shead,.fcols,.split{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+  .shead,.split,.fcols{gap:1rem 3rem}
   .hero .top2{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:end;gap:3rem}
 }
 @keyframes blink{50%{opacity:0}}
@@ -160,8 +177,8 @@ footer .f1{color:var(--text);font-size:.875rem}
 
 <section id="how" aria-labelledby="h-how">
   <div class="wrap">
-    <h2 id="h-how">How it works</h2>
-    <p class="intro">Every tile is your own login shell. Runcom adds a <span class="inl">runcom</span> command inside each one, so an agent in one tile can use the others.</p>
+    <div class="shead"><h2 id="h-how">How it works</h2>
+    <p>Every tile is your own login shell. Runcom adds a <span class="inl">runcom</span> command inside each one, so an agent in one tile can use the others.</p></div>
     <ol class="steps">
       <li>
         <h3>Set up once</h3>
@@ -204,8 +221,8 @@ footer .f1{color:var(--text);font-size:.875rem}
 
 <section id="control" aria-labelledby="h-control">
   <div class="wrap">
-    <h2 id="h-control">What you stay in control of</h2>
-    <p class="intro">Before an agent reads or controls a tile it did not open itself, Runcom asks you. This is the question as written in the app, shown here as HTML.</p>
+    <div class="shead"><h2 id="h-control">What you stay in control of</h2>
+    <p>Before an agent reads or controls a tile it did not open itself, Runcom asks you. This is the question as written in the app, shown here as HTML.</p></div>
     <div class="split">
       <div>
         <div class="sheet" role="img" aria-label="The control question. Let Claude #1 take control of #2 tests and #3 docs? Buttons: Let it take control, and Not now, which is the default.">
@@ -230,35 +247,52 @@ footer .f1{color:var(--text);font-size:.875rem}
 
 <section id="name" class="name" aria-labelledby="h-name">
   <div class="wrap">
-    <h2 id="h-name">The name</h2>
-    <p class="rename"><strong>Runcom is the new name of GridTerm: same project, same maintainer.</strong></p>
-    <p>RUNCOM was a program written for CTSS around 1963 that ran a list of commands for you, and it is traced as the origin of the “rc” in file names like <span class="inl">.bashrc</span>. Runcom borrows the name for the same idea: one place that runs commands on your behalf.</p>
+    <div class="shead"><div><h2 id="h-name">The name</h2>
+      <p class="lead">Runcom is the new name of GridTerm: same project, same maintainer.</p></div>
+      <p>RUNCOM was a program written for CTSS around 1963 that ran a list of commands for you, and it is traced as the origin of the “rc” in file names like <span class="inl">.bashrc</span>. Runcom borrows the name for the same idea: one place that runs commands on your behalf.</p></div>
   </div>
 </section>
 
 <section id="open" aria-labelledby="h-open">
   <div class="wrap">
-    <h2 id="h-open">Open source</h2>
-    <p class="intro" style="margin-bottom:0">Free software under the Apache License 2.0, provided as is, without warranty. Check the download against <span class="inl">SHA256SUMS</span> or build it yourself (Node.js 22.12 or newer and Xcode command line tools).</p>
-    <ul class="links">
-      <li><a href="https://github.com/venk-hub/runcom">Source on GitHub</a></li>
-      <li><a href="https://github.com/venk-hub/runcom/releases/latest">Latest release</a></li>
-      <li><a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md">Security policy</a> (report problems privately)</li>
-      <li><a href="https://github.com/venk-hub/runcom/blob/main/LICENSE">Apache-2.0 licence</a></li>
-      <li><a href="https://github.com/venk-hub/runcom/blob/main/CHANGELOG.md">Changelog</a></li>
-    </ul>
-    <pre tabindex="0" aria-label="Build from source" style="margin-top:1.4rem;max-width:36rem"><span class="p">$ </span>git clone https://github.com/venk-hub/runcom.git &amp;&amp; cd runcom
+    <div class="shead"><h2 id="h-open">Open source</h2>
+      <div class="body">
+        <p>Free software under the Apache License 2.0, provided as is, without warranty. Check the download against <span class="inl">SHA256SUMS</span> or build it yourself (Node.js 22.12 or newer and Xcode command line tools).</p>
+        <ul class="links">
+          <li><a href="https://github.com/venk-hub/runcom">Source on GitHub</a></li>
+          <li><a href="https://github.com/venk-hub/runcom/releases/latest">Latest release</a></li>
+          <li><a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md"><span>Security policy<small>Report problems privately.</small></span></a></li>
+          <li><a href="https://github.com/venk-hub/runcom/blob/main/LICENSE">Apache-2.0 licence</a></li>
+          <li><a href="https://github.com/venk-hub/runcom/blob/main/CHANGELOG.md">Changelog</a></li>
+        </ul>
+        <pre tabindex="0" aria-label="Build from source"><span class="p">$ </span>git clone https://github.com/venk-hub/runcom.git &amp;&amp; cd runcom
 <span class="p">$ </span>npm ci &amp;&amp; npm start</pre>
+      </div></div>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p class="quiet">Agents you run in Runcom can run commands as you. Read <a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md">the limits</a> and <a href="https://github.com/venk-hub/runcom/blob/main/LEGAL.md">the licence</a> before you use it.</p>
-    <p class="f1">Runcom was first published as GridTerm (versions 1.0 to 1.2). It is not affiliated with gridterm.com or its owner.</p>
-    <p>Claude, Claude Code and Anthropic belong to Anthropic PBC. Codex and OpenAI belong to OpenAI. Apple and macOS belong to Apple Inc. They are named only to say what Runcom works with; Runcom is not affiliated with, endorsed by or sponsored by any of them.</p>
-    <p>Free software, provided as is, without warranty, under the Apache License 2.0. <a href="https://github.com/venk-hub/runcom/blob/main/PRIVACY.md">Privacy</a>. The release is signed with a Developer ID and notarized by Apple. <span data-privacy-line>This page has no scripts, cookies, trackers or external requests.</span></p>
+    <div class="fbar">
+      <a class="brand" href="#top" aria-label="Runcom, back to the top"><img src="assets/icon.svg" width="26" height="26" alt=""><span>runcom<span class="us" aria-hidden="true">_</span></span></a>
+      <nav aria-label="Footer"><ul class="flinks">
+        <li><a href="https://github.com/venk-hub/runcom">GitHub</a></li>
+        <li><a href="https://github.com/venk-hub/runcom/blob/main/LICENSE">Licence</a></li>
+        <li><a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md">Security</a></li>
+        <li><a href="https://github.com/venk-hub/runcom/blob/main/PRIVACY.md">Privacy</a></li>
+      </ul></nav>
+    </div>
+    <div class="fcols">
+      <div>
+        <p>Agents you run in Runcom can run commands as you. Read <a href="https://github.com/venk-hub/runcom/blob/main/SECURITY.md">the limits</a> and <a href="https://github.com/venk-hub/runcom/blob/main/LEGAL.md">the licence</a> before you use it.</p>
+        <p>Runcom was first published as GridTerm (versions 1.0 to 1.2). It is not affiliated with gridterm.com or its owner.</p>
+      </div>
+      <div>
+        <p>Claude, Claude Code and Anthropic belong to Anthropic PBC. Codex and OpenAI belong to OpenAI. Apple and macOS belong to Apple Inc. They are named only to say what Runcom works with; Runcom is not affiliated with, endorsed by or sponsored by any of them.</p>
+        <p>Free software, provided as is, without warranty, under the Apache License 2.0. <a href="https://github.com/venk-hub/runcom/blob/main/PRIVACY.md">Privacy</a>. The release is signed with a Developer ID and notarized by Apple. <span data-privacy-line>This page has no scripts, cookies, trackers or external requests.</span></p>
+      </div>
+    </div>
   </div>
 </footer>
 </body>
