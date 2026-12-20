@@ -12,7 +12,6 @@ All notable changes to Runcom. Newest first. The version number lives in `packag
 - **Upgrading from GridTerm:** quit GridTerm, install Runcom (a new app, so it does not replace GridTerm.app), open it once, then drag GridTerm from Applications to the Trash. Do not run both: they share one set of tabs and settings. A second copy on the same data folder no longer starts (the running one comes to the front and says why), and a GridTerm that is still running is detected, and you are asked to quit it first. macOS asks again before the first open (Open Anyway), and may ask again for notifications. See the README, "Upgrading from GridTerm".
 - **Nothing to migrate.** Your tabs, saved projects, saved tabs, journal and settings carry over: the data folder keeps its old name on purpose. In a project you set up before, run `runcom init` once: it rewrites the note in AGENTS.md and CLAUDE.md to use `runcom`, and moves a `.gridterm/` folder to `.runcom/`, keeping what is in it.
 - Internal names that did not change, because files and programs on your Mac already use them: the `GRIDTERM_*` environment variables, the message folder `/tmp/gridterm-mail-<uid>/`, the `<!-- gridterm:start -->` markers in AGENTS.md and CLAUDE.md, the data folder and the app's bundle id. Not a missed rename.
-- The screenshots in the README were taken under the old name and still show "GridTerm".
 <!-- /rename-entry -->
 
 The first Runcom release, and the biggest since 1.0: agents that run other agents, a clearer first run, and a legal and privacy page. The rename is the first block below.

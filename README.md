@@ -10,22 +10,25 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/venk-hub/runcom/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/venk-hub/runcom?label=release&color=ff8a1f"></a>
+  <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-blue"></a>
+  <img alt="macOS, Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-lightgrey">
+  <img alt="Signed and notarized" src="https://img.shields.io/badge/signed%20%26%20notarized-yes-success">
+</p>
+
+<p align="center">
   <a href="https://github.com/venk-hub/runcom/releases/latest"><b>Download for macOS</b></a>
+  ·
+  <a href="https://runcom.sh">Website</a>
   ·
   <a href="#install">Install</a>
   ·
   <a href="#quick-start-with-agents">Quick start</a>
+  ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Runcom was called GridTerm before version 1.3.0.** Coming from GridTerm? Your sessions, saved tabs and settings carry over: see [Upgrading from GridTerm](#upgrading-from-gridterm).
-
-> **Apple silicon Macs only.** The download is signed with a Developer ID and notarized by Apple. One maintainer; 1.3 has had little hand testing.
-
-Runcom is free software under the [Apache License 2.0](LICENSE), provided as is with no warranty (sections 7 and 8 of the licence). AI agents you run can act as you: read [LEGAL.md](LEGAL.md) before you let one drive your terminals ([privacy](PRIVACY.md)). Runcom was first published as GridTerm (versions 1.0 to 1.2). It is not affiliated with gridterm.com or its owner. This version sends nothing. A future version may offer anonymous usage statistics as an opt-in, off by default; it will ask before it sends anything, and people already using Runcom will be asked too.
-
-![Four panes in a grid in the Void look: a driver pane and three workers, one done, one asking a question, one with a failed test](docs/screenshot.png)
-
-*This screenshot was taken before the rename: the app shows as "GridTerm". Only the name differs.*
+![Four panes in a grid in the Void look: a driver pane and three workers, one done, one asking a question, one with a failed test](docs/screenshot.jpg)
 
 <sub>A staged demo: the panes run a scripted stand-in, not a real agent session.</sub>
 
@@ -41,11 +44,11 @@ to the next one that does.
   telemetry: the app makes no network requests of its own. (The welcome card runs your installed agents'
   `--version` locally to see which ones you have; the agents you run in panes talk to their own services.)
 
+> **Good to know.** Runcom is new and maintained by one person. AI agents you run can act as you: read [LEGAL.md](LEGAL.md) and [PRIVACY.md](PRIVACY.md) before you let one drive your terminals. Runcom was first published as GridTerm (versions 1.0 to 1.2) and is not affiliated with gridterm.com or its owner; coming from GridTerm, see [Upgrading from GridTerm](#upgrading-from-gridterm).
+
 ## Install
 
-**Requires a Mac with Apple silicon (M1 or newer).** Intel builds are paused: 1.2 is published for Apple silicon
-only. Intel Macs stay on 1.1.0, whose Intel DMG remains on the Releases page (1.1.0 does not have the 1.2 features
-described on this page).
+**Requires a Mac with Apple silicon (M1 or newer).** The download is signed with a Developer ID and notarized by Apple.
 
 1. Download the Apple silicon DMG, `Runcom-<version>-arm64.dmg`, and the file `SHA256SUMS` from
    [Releases](https://github.com/venk-hub/runcom/releases/latest), into the same folder.
@@ -178,9 +181,7 @@ If you use one, [an issue](https://github.com/venk-hub/runcom/issues) saying wha
   project, are listed down the side with their state and what they are working on. Click one to switch to it.
 - **Panes say where they are.** Each title bar shows the pane's `#id`, its name, the folder and the git branch.
 
-![A zoomed driver pane with every pane of two projects listed down the side, each with its state](docs/zoom.png)
-
-*This screenshot was taken before the rename: the app shows as "GridTerm". Only the name differs.*
+![The Overview: every tile in every project listed with its state, what it was last asked and who is driving it](docs/overview.jpg)
 
 <sub>Staged demo, as above.</sub>
 
