@@ -68,7 +68,7 @@ Runcom is signed with a Developer ID and notarized by Apple. Notarization is an 
 Runcom is GridTerm renamed (1.3.0 is the first version under the new name). It is a new app file, so it does **not** replace `GridTerm.app`:
 
 1. Quit GridTerm (⌘Q).
-2. Install Runcom as described above (download, check, drag **Runcom** into **Applications**) and **open it once**. macOS asks again before the first open (**Open Anyway**), and may ask again for notifications.
+2. Install Runcom as described above (download, check, drag **Runcom** into **Applications**) and **open it once**. macOS asks once before the first open (**Open**), and may ask again for notifications.
 3. Drag **GridTerm** from Applications to the Trash.
 
 Do not run both. They share one set of tabs and settings, so a second copy on the same data folder does not start (the running one comes to the front and says why), and a GridTerm that is still running is detected and you are asked to quit it first.
