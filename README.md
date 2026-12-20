@@ -76,7 +76,7 @@ Runcom is GridTerm renamed (1.3.0 is the first version under the new name). It i
 
 Do not run both. They share one set of tabs and settings, so a second copy on the same data folder does not start (the running one comes to the front and says why), and a GridTerm that is still running is detected and you are asked to quit it first.
 
-**Where the old project is.** GridTerm's repository, [github.com/venk-hub/gridterm](https://github.com/venk-hub/gridterm), stays as it is, with versions 1.0 to 1.2 under the MIT License. Runcom continues it in a new repository, [github.com/venk-hub/runcom](https://github.com/venk-hub/runcom): download Runcom from its Releases page. Addresses of the old repository do not lead to the new one.
+**Where the old project is.** GridTerm's repository is no longer public. Versions 1.0 to 1.2 were released under the MIT License, and copies already distributed stay under it. Runcom continues the project here, at [github.com/venk-hub/runcom](https://github.com/venk-hub/runcom): download Runcom from its Releases page.
 
 **What carries over.** Your tabs, saved tabs, saved projects, history, appearance and settings, because the data folder (`~/Library/Application Support/GridTerm`) keeps its name on purpose: nothing is copied or moved. The first-launch notice you accepted stays accepted.
 
@@ -576,4 +576,4 @@ CSS grid. `preload.js` is the narrow bridge between the two. `control.js` is the
 
 ## Licence
 
-Runcom 1.3.0 and later are licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [LEGAL.md](LEGAL.md). The software is provided "as is", without warranty (sections 7 and 8 of the licence). Contributions you send in to be included are licensed under the same licence, with no additional terms, unless you say otherwise in writing (section 5 of the licence). Versions 1.0 to 1.2, published as GridTerm, were released under the MIT licence and stay under it, at [github.com/venk-hub/gridterm](https://github.com/venk-hub/gridterm). Runcom is not affiliated with gridterm.com.
+Runcom 1.3.0 and later are licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [LEGAL.md](LEGAL.md). The software is provided "as is", without warranty (sections 7 and 8 of the licence). Contributions you send in to be included are licensed under the same licence, with no additional terms, unless you say otherwise in writing (section 5 of the licence). Versions 1.0 to 1.2, published as GridTerm, were released under the MIT licence and stay under it, at their repository is no longer public. Runcom is not affiliated with gridterm.com.
