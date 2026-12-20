@@ -1,0 +1,11 @@
+node_modules/
+dist/
+assets/icon.iconset/
+.DS_Store
+*.log
+experiments/
+
+# local agent files and internal analysis: never commit
+AGENTS.md
+CLAUDE.md
+documents/

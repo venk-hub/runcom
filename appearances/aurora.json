@@ -1,0 +1,29 @@
+{
+  "name": "Aurora",
+  "terminal": {
+    "background": "#0E1120",
+    "foreground": "#CDD1E6",
+    "cursor": "#9AA2FF",
+    "cursorAccent": "#0E1120",
+    "selectionBackground": "#2E3560",
+    "black": "#1B2136",
+    "red": "#FF6B81",
+    "green": "#4FD6A0",
+    "yellow": "#F6B04E",
+    "blue": "#7C9BFF",
+    "magenta": "#B57DFF",
+    "cyan": "#5CC8F0",
+    "white": "#CDD1E6",
+    "brightBlack": "#8389AC",
+    "brightRed": "#FF8FA0",
+    "brightGreen": "#7BE3B9",
+    "brightYellow": "#FFC877",
+    "brightBlue": "#9AA2FF",
+    "brightMagenta": "#CBA2FF",
+    "brightCyan": "#8ADAF5",
+    "brightWhite": "#F1F2FA"
+  },
+  "fontFamily": "\"JetBrains Mono\", \"SF Mono\", ui-monospace, Menlo, Monaco, monospace",
+  "fontSize": 13,
+  "lineHeight": 1.25
+}

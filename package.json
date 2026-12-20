@@ -1,0 +1,60 @@
+{
+  "name": "runcom",
+  "version": "1.3.0",
+  "description": "A terminal for macOS that runs many shells side by side in a grid, built for working with several AI coding agents at once.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest",
+    "postinstall": "electron-rebuild -f -w node-pty && chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper",
+    "icon": "electron scripts/render-icon.js",
+    "package": "node scripts/build.js --arch arm64",
+    "package:x64": "node scripts/build.js --arch x64",
+    "package:all": "node scripts/build.js --arch all",
+    "check-bundle": "node scripts/check-bundle.js",
+    "selftest:ci": "node scripts/selftest.js",
+    "test": "node scripts/test-control.js && node scripts/test-init.js && node scripts/test-agents.js && node scripts/test-legal.js && node --test scripts/test-ux.js scripts/test-consent-text.js scripts/test-welcome-notice.js scripts/test-tour.js scripts/test-newtab.js scripts/test-cmdname.js scripts/test-narrow.js",
+    "test:contract": "node scripts/test-contract.js",
+    "test:hidden": "node scripts/test-hidden.js",
+    "test:instance": "node scripts/test-instance.js",
+    "test:legal": "node scripts/test-legal.js",
+    "test:ux": "node --test scripts/test-ux.js scripts/test-consent-text.js scripts/test-welcome-notice.js scripts/test-tour.js scripts/test-newtab.js scripts/test-cmdname.js scripts/test-narrow.js",
+    "dmg": "bash scripts/make-dmg.sh"
+  },
+  "keywords": [
+    "terminal",
+    "electron",
+    "xterm",
+    "grid",
+    "tmux",
+    "broadcast"
+  ],
+  "author": "venk-hub",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^2.1.3",
+    "@electron/packager": "^20.3.1",
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.8.2"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0"
+  },
+  "productName": "Runcom",
+  "gridterm": {
+    "releaseArchs": ["arm64"],
+    "cliNames": ["runcom", "gridterm"]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/venk-hub/runcom.git"
+  }
+}

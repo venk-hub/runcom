@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the CLI with Runcom's own bundled Node, so it works even if node isn't installed.
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -z "$GRIDTERM_EXE" ] || [ ! -x "$GRIDTERM_EXE" ]; then
+  echo "runcom: not inside a Runcom pane" >&2
+  exit 1
+fi
+ELECTRON_RUN_AS_NODE=1 exec "$GRIDTERM_EXE" "$here/gridterm.js" "$@"

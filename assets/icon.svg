@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- pre-masked: 824 rounded square inset 100 (what the current .icns pipeline expects) -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0b0b0c"/>
+  <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="4"/>
+  <rect x="200" y="200" width="360" height="624" rx="44" fill="#ff8a1f"/>
+  <path d="M300 440L384 512L300 584" fill="none" stroke="#0b0b0c" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="424" y="572" width="76" height="40" rx="14" fill="#0b0b0c"/>
+  <rect x="608" y="200" width="216" height="176" rx="36" fill="#3a3a40"/>
+  <rect x="608" y="424" width="216" height="176" rx="36" fill="#3a3a40"/>
+  <rect x="608" y="648" width="216" height="176" rx="36" fill="#3a3a40"/>
+</svg>

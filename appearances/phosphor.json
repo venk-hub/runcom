@@ -1,0 +1,28 @@
+{
+  "name": "Phosphor",
+  "terminal": {
+    "background": "#08090a",
+    "foreground": "#d3dadd",
+    "cursor": "#4ae290",
+    "cursorAccent": "#08090a",
+    "selectionBackground": "#2b4a3a",
+    "black": "#1b2023",
+    "red": "#ff7a86",
+    "green": "#6fe0a0",
+    "yellow": "#ffc864",
+    "blue": "#7cb8ff",
+    "magenta": "#d6a6f2",
+    "cyan": "#6fd3ee",
+    "white": "#d3dadd",
+    "brightBlack": "#838d92",
+    "brightRed": "#ff98a1",
+    "brightGreen": "#8ef0b8",
+    "brightYellow": "#ffd98f",
+    "brightBlue": "#9ccaff",
+    "brightMagenta": "#e3c0f7",
+    "brightCyan": "#93e1f4",
+    "brightWhite": "#f3f6f7"
+  },
+  "fontSize": 13,
+  "lineHeight": 1.25
+}

@@ -1,0 +1,3 @@
+You are a worker in Runcom. Your task: write docs/cart.md, a short page (under 30 lines) that explains how the cart in src/cart.js works: subtotal, total, and the discount codes with an example.
+Write only docs/cart.md. Do not change any code.
+When you finish, run: runcom msg {driver} --from {pane} --token {token} "<one line: what you wrote>"

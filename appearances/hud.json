@@ -1,0 +1,28 @@
+{
+  "name": "HUD",
+  "terminal": {
+    "background": "#0a0c10",
+    "foreground": "#d7dce4",
+    "cursor": "#5cc8ff",
+    "cursorAccent": "#0a0c10",
+    "selectionBackground": "#1d3a52",
+    "black": "#1e232c",
+    "red": "#ff7a85",
+    "green": "#6fdba6",
+    "yellow": "#ffc46b",
+    "blue": "#7fb4ff",
+    "magenta": "#c9a2ff",
+    "cyan": "#6fd6f2",
+    "white": "#d7dce4",
+    "brightBlack": "#8b94a3",
+    "brightRed": "#ffa3aa",
+    "brightGreen": "#9be8c2",
+    "brightYellow": "#ffd796",
+    "brightBlue": "#a9ccff",
+    "brightMagenta": "#dcc4ff",
+    "brightCyan": "#a0e6f7",
+    "brightWhite": "#ffffff"
+  },
+  "fontSize": 12.5,
+  "lineHeight": 1.3
+}

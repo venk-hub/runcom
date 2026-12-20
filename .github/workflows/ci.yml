@@ -1,0 +1,50 @@
+# CI for Runcom: on every push and pull request, install, run the selftest, package both architectures and
+# check the bundles. NOT YET RUN: written on 2026-12-19, not pushed. Read-only: no secrets, no signing, no release.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Release-critical tests (permissions, init, agent table, Legal menu and first-launch notice, permission wording, welcome card; the Legal, notice and welcome checks run a hidden window)
+        run: npm test
+      - name: Contract tests
+        run: npm run test:contract
+      - name: One copy per data folder (hidden instances)
+        run: npm run test:instance
+      - name: Selftest, development app (opens 4 shells; fails on timeout)
+        run: node scripts/selftest.js --timeout 90
+      - name: Package the release architectures (Apple Silicon only while Intel is paused; fails if the allow-list, licences or native architectures are wrong)
+        run: npm run package:all
+      - name: Check both bundles again
+        run: |
+          P=$(node -p "require('./package.json').productName")
+          for a in $(node -p "((require('./package.json').gridterm||{}).releaseArchs||['arm64']).join(' ')"); do
+            node scripts/check-bundle.js "dist/$P-darwin-$a/$P.app" "$a"
+          done
+      - name: Selftest, packaged arm64 app
+        run: |
+          P=$(node -p "require('./package.json').productName")
+          node scripts/selftest.js --app "dist/$P-darwin-arm64/$P.app" --timeout 90
+      - name: Dependency audit (production)
+        run: npm audit --omit=dev --audit-level=high

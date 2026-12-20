@@ -1,0 +1,29 @@
+{
+  "name": "Blueprint",
+  "terminal": {
+    "background": "#07090C",
+    "foreground": "#C9D3DE",
+    "cursor": "#7CD4FF",
+    "cursorAccent": "#07090C",
+    "selectionBackground": "#1D3A4D",
+    "black": "#1A2129",
+    "red": "#FF6B7A",
+    "green": "#9FE3B8",
+    "yellow": "#FFB547",
+    "blue": "#6FA8FF",
+    "magenta": "#C9A7F5",
+    "cyan": "#7CD4FF",
+    "white": "#C9D3DE",
+    "brightBlack": "#8A97A6",
+    "brightRed": "#FF8E99",
+    "brightGreen": "#B9F0CC",
+    "brightYellow": "#FFCB7A",
+    "brightBlue": "#9CC2FF",
+    "brightMagenta": "#DCC4FA",
+    "brightCyan": "#A6E3FF",
+    "brightWhite": "#EEF3F8"
+  },
+  "fontFamily": "\"JetBrains Mono\", \"SF Mono\", SFMono-Regular, Menlo, Monaco, monospace",
+  "fontSize": 12,
+  "lineHeight": 1.35
+}

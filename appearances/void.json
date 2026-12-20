@@ -1,0 +1,29 @@
+{
+  "name": "Void",
+  "terminal": {
+    "background": "#0b0b0c",
+    "foreground": "#d4d4d8",
+    "cursor": "#f4f4f5",
+    "cursorAccent": "#0b0b0c",
+    "selectionBackground": "#2a2a30",
+    "black": "#26262b",
+    "red": "#f2777d",
+    "green": "#7fd4a0",
+    "yellow": "#e9c46a",
+    "blue": "#7fb0f5",
+    "magenta": "#c3a6ff",
+    "cyan": "#79cfd8",
+    "white": "#c9c9ce",
+    "brightBlack": "#8e8e96",
+    "brightRed": "#ff9aa0",
+    "brightGreen": "#a3e4be",
+    "brightYellow": "#f5d88e",
+    "brightBlue": "#a6c8ff",
+    "brightMagenta": "#d9c7ff",
+    "brightCyan": "#a2e0e7",
+    "brightWhite": "#f4f4f5"
+  },
+  "fontFamily": "\"JetBrains Mono\", \"SF Mono\", ui-monospace, Menlo, Monaco, monospace",
+  "fontSize": 13,
+  "lineHeight": 1.3
+}

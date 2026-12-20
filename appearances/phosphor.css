@@ -1,0 +1,432 @@
+/* Phosphor: the Pro Coder look, grown up.
+   Deep black, mono throughout, ONE accent (phosphor green = focus, active tab, working), panes on 1 px hairlines,
+   no glow, no gradients, no boxes around boxes. Only the two alarms are filled: amber needs you, red error.
+   Every rule is scoped under html.ui-phosphor (appearances/README.md). */
+
+html.ui-phosphor {
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  /* Phosphor tokens (tokens.md) */
+  --ph: #4ae290;          /* the one accent */
+  --ph-bg: #0f2119;       /* accent wash for drop targets */
+  --p-bg: #050607;        /* window, gutters */
+  --p-term: #08090a;      /* terminal body (also the JSON background) */
+  --p-bar: #0c0e0f;       /* toolbar, pane bar, status line, panels */
+  --p-raise: #141719;     /* palette, popovers, hover */
+  --p-sel: #1c2023;       /* selected row */
+  --p-line: #1b2023;      /* hairline (decorative) */
+  --p-line2: #2a3034;     /* popover edge (decorative) */
+  --p-fg: #dfe5e7;
+  --p-fg2: #a1aaae;
+  --p-fg3: #858f94;
+  --p-edge: #66717a;      /* meaningful border, >= 3:1 */
+  --p-amber: #ffb02e;
+  --p-red: #ff5f6d;
+  --p-on: #0a0700;        /* text on amber / red / green fills */
+  --p-amber-bg: #1a1408;  /* restore bar, warnings */
+  /* The base token names, pointed at Phosphor, so every token-based rule in style.css follows */
+  --bg0: var(--p-bg); --bg1: var(--p-bar); --bg2: var(--p-raise);
+  --line: var(--p-line); --line2: var(--p-line2);
+  --fg: var(--p-fg); --dim: var(--p-fg3); --edge: var(--p-edge); --strong: #f3f6f7;
+  --neon: var(--ph); --cyan: var(--ph); --amber: var(--p-amber); --red: var(--p-red); --purple: var(--p-fg);
+}
+html.ui-phosphor, html.ui-phosphor body { background: var(--p-bg); color: var(--p-fg); font-family: var(--mono); -webkit-font-smoothing: antialiased; }
+html.ui-phosphor kbd { font: 11px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor ::-webkit-scrollbar-thumb { background: var(--p-line2); border-radius: 0; }
+html.ui-phosphor ::-webkit-scrollbar-thumb:hover { background: var(--p-edge); }
+html.ui-phosphor :focus-visible { outline-color: var(--ph); }
+
+/* ---------- toolbar: project, tabs, need-you, ⌘⇧P. Nothing else at rest. ---------- */
+html.ui-phosphor #toolbar { height: 38px; gap: 4px; padding: 0 12px 0 82px; background: var(--p-bar); border-bottom: 1px solid var(--p-line);
+  box-shadow: none; font: 12px var(--mono); }
+html.ui-phosphor #toolbar.multi { box-shadow: inset 0 -1px 0 var(--pj-accent, var(--p-line)); }
+html.ui-phosphor body.dev #toolbar { box-shadow: inset 0 2px 0 #ff7a1a; }
+html.ui-phosphor body.dev #toolbar.multi { box-shadow: inset 0 2px 0 #ff7a1a, inset 0 -1px 0 var(--pj-accent, var(--p-line)); }
+html.ui-phosphor .dev-tag { border-radius: 0; font: 700 10px var(--mono); }
+html.ui-phosphor #toolbar button, html.ui-phosphor #toolbar select {
+  height: 24px; padding: 0 9px; border-radius: 3px; border: 1px solid transparent; background: transparent; box-shadow: none;
+  color: var(--p-fg2); font: 12px var(--mono); }
+html.ui-phosphor #toolbar button:hover, html.ui-phosphor #toolbar select:hover { color: var(--p-fg); border-color: var(--p-line2); background: var(--p-raise); }
+html.ui-phosphor #toolbar button:focus-visible { outline: 1px solid var(--ph); outline-offset: 1px; }
+html.ui-phosphor #toolbar kbd { margin-left: 0; font: 11px var(--mono); color: var(--p-fg3); }
+/* layout only: whether these show at rest is html.ui-min's call (only #pj-attn and, below, ⌘⇧P stay) */
+html.ui-phosphor #toolbar :is(#btn-open, #btn-new, #btn-files, #btn-palette, #btn-overview, #pj-attn) { align-items: center; gap: 8px; }
+html.ui-phosphor:not(.ui-min) #toolbar :is(#btn-open, #btn-new, #btn-files, #btn-palette, #btn-overview) { display: inline-flex; }
+html.ui-phosphor #toolbar #pj-attn { display: inline-flex; }
+/* the one quiet key that stays at rest: ⌘⇧P (beats html.ui-min's hide rule on specificity) */
+html.ui-phosphor.ui-min #toolbar #btn-palette { display: inline-flex; }
+html.ui-phosphor #toolbar #btn-palette { margin-left: 8px; padding: 0 8px; border: 1px solid var(--p-line2); color: var(--p-fg3); font-size: 11px; }
+html.ui-phosphor #toolbar :is(#btn-overview, #btn-files).on { color: var(--ph) !important; border-color: var(--ph) !important; background: transparent !important; }
+/* the need-you signal: the only filled control, amber */
+html.ui-phosphor #toolbar #pj-attn { height: 24px; padding: 0 10px; border-radius: 3px; border: 1px solid var(--p-amber); background: var(--p-amber);
+  color: var(--p-on); font: 700 12px var(--mono); }
+html.ui-phosphor #toolbar #pj-attn[hidden] { display: none; }
+html.ui-phosphor #toolbar #pj-attn:hover { background: var(--p-amber); color: var(--p-on); border-color: var(--strong); }
+html.ui-phosphor #toolbar #pj-attn kbd { color: #5a3f05; opacity: 1; }
+/* + new tab: only while the pointer is over the toolbar */
+html.ui-phosphor #toolbar #btn-new-tab { height: 24px; padding: 0 8px !important; font: 14px var(--mono) !important; color: var(--p-fg3) !important;
+  border-color: transparent; opacity: 0; transition: opacity .12s; }
+html.ui-phosphor #toolbar:hover #btn-new-tab, html.ui-phosphor #toolbar #btn-new-tab:focus-visible, html.ui-phosphor #btn-new-tab.pane-drop,
+html.ui-phosphor body.pane-dragging #btn-new-tab { opacity: 1; }
+
+/* project chip in place of the wordmark */
+html.ui-phosphor .logo { filter: none; }
+html.ui-phosphor .brand { font: 12px var(--mono); color: var(--p-fg3); letter-spacing: 0; }
+html.ui-phosphor .brand b { color: var(--p-fg); }
+html.ui-phosphor #toolbar #pj-chip { height: 26px; gap: 8px; padding: 0 10px; border: 1px solid transparent; border-radius: 3px; background: transparent;
+  color: var(--p-fg); font: 700 12px var(--mono); max-width: 240px; }
+html.ui-phosphor #toolbar #pj-chip:hover { background: var(--p-raise); border-color: var(--p-line2); }
+html.ui-phosphor #pj-chip.pane-drop { border: 1px dashed var(--ph) !important; }
+html.ui-phosphor .pj-dot, html.ui-phosphor #pj-chip .pj-dot { width: 9px; height: 9px; border-radius: 1px; box-shadow: none; }
+html.ui-phosphor #pj-chip .pj-caret { color: var(--p-fg3); font: 10px var(--mono); }
+html.ui-phosphor .pj-rename { font: 12px var(--mono); color: var(--p-fg); background: var(--p-bg); border: 1px solid var(--ph); }
+html.ui-phosphor #toolbar #pj-elsewhere { height: 20px; padding: 0 7px; border-radius: 0; background: transparent; color: var(--p-amber);
+  border: 1px solid var(--p-amber); font: 700 11px var(--mono); }
+
+/* ---------- tabs: words, a green underline on the active one ---------- */
+html.ui-phosphor #tabs { height: 38px; align-items: stretch; gap: 0; margin-left: 4px; padding-left: 6px; border-left: 1px solid var(--p-line); }
+html.ui-phosphor .tab { height: 38px; gap: 8px; padding: 0 12px; max-width: 240px; border: none; border-radius: 0; background: transparent;
+  color: var(--p-fg2); font: 12px var(--mono); }
+html.ui-phosphor .tab:hover { background: transparent; color: var(--p-fg); }
+html.ui-phosphor .tab.active { color: var(--p-fg); background: transparent; border: none; box-shadow: inset 0 -2px 0 var(--ph); }
+html.ui-phosphor body.broadcasting .tab.active { box-shadow: inset 0 -2px 0 var(--p-amber); }
+html.ui-phosphor .tab-num { font: 11px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor .tab.active .tab-num { color: var(--ph); }
+html.ui-phosphor .tab-count, html.ui-phosphor .tab.active .tab-count { font: 400 11px var(--mono); padding: 0; border-radius: 0; background: none; color: var(--p-fg3); }
+/* "● N" on a tab: amber text, no pill; it stands in for the pane count */
+html.ui-phosphor .tab.attention .tab-name::after { content: ' ●'; color: var(--p-amber); }
+html.ui-phosphor .tab.attention .tab-name[data-need]::after { content: '●' attr(data-need); margin-left: 8px; padding: 0; border-radius: 0; background: none;
+  color: var(--p-amber); font: 700 11px var(--mono); }
+html.ui-phosphor .tab:has(.tab-name[data-need]) .tab-count { display: none; }
+html.ui-phosphor .tab.activity::after { top: calc(50% - 2px); right: 2px; width: 4px; height: 4px; border-radius: 0; background: var(--ph); box-shadow: none; }
+html.ui-phosphor #toolbar .tab-x { height: 18px; padding: 0 3px; border: none; background: none; color: var(--p-fg3); font-size: 13px; visibility: hidden; }
+html.ui-phosphor .tab:hover .tab-x { visibility: visible; }
+html.ui-phosphor #toolbar .tab-x:hover { color: var(--p-on); background: var(--p-red); border: none; }
+html.ui-phosphor .tab-rename { font: 12px var(--mono); color: var(--p-fg); background: var(--p-bg); border: 1px solid var(--ph); border-radius: 0; }
+html.ui-phosphor body.pane-dragging .tab, html.ui-phosphor body.pane-dragging #btn-new-tab { outline: 1px dashed var(--p-edge); outline-offset: -3px; }
+html.ui-phosphor .tab.pane-drop, html.ui-phosphor #btn-new-tab.pane-drop, html.ui-phosphor .tab.merge-target {
+  outline: 1px solid var(--ph) !important; outline-offset: -3px; background: var(--ph-bg) !important; }
+html.ui-phosphor #tab-insert { background: var(--ph); }
+html.ui-phosphor #tab-merge-label { color: var(--p-on); background: var(--ph); border-radius: 0; font: 700 11px var(--mono); }
+
+/* ---------- broadcast: flat amber, no stripes ---------- */
+html.ui-phosphor #bcast-banner { color: var(--p-on); background: var(--p-amber); font: 700 11.5px var(--mono); letter-spacing: 0; padding: 4px 0; }
+html.ui-phosphor .bcast-badge { color: var(--p-amber); font: 700 11px var(--mono); }
+
+/* ---------- grid: panes meet on 1 px hairlines, no cards ---------- */
+html.ui-phosphor .grid { gap: 1px; padding: 0; background: var(--p-line); }
+html.ui-phosphor .pane { position: relative; background: var(--p-term); border: none; border-radius: 0; box-shadow: none; transition: none; }
+/* state frames are drawn over the terminal, inset, 1 px: focus green, needs you amber, error red */
+html.ui-phosphor .pane::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 6; box-shadow: inset 0 0 0 1px var(--ring, transparent); }
+html.ui-phosphor .pane.focused { --ring: var(--ph); border: none; box-shadow: none; }
+html.ui-phosphor .pane.needs-you, html.ui-phosphor .pane.needs-you:not(.focused) { --ring: var(--p-amber); border: none; box-shadow: none; }
+html.ui-phosphor .pane:has(.status-chip.failed) { --ring: var(--p-red); }
+html.ui-phosphor .pane.needs-you.focused::after { box-shadow: inset 0 0 0 1px var(--p-amber), inset 0 0 0 2px var(--ph); }
+html.ui-phosphor .pane.focused:has(.status-chip.failed)::after { box-shadow: inset 0 0 0 1px var(--p-red), inset 0 0 0 2px var(--ph); }
+/* driver and driven have no frame colour: ownership is in the bar's type */
+html.ui-phosphor .pane.driver, html.ui-phosphor .pane.driven:not(.focused) { border: none; box-shadow: none; }
+html.ui-phosphor .pane.broadcast, html.ui-phosphor .pane.broadcast.focused { border: none; box-shadow: none; }
+html.ui-phosphor .pane.broadcast::after { outline: 1px dashed var(--p-amber); outline-offset: -1px; }
+html.ui-phosphor .pane.broadcast.focused::after { box-shadow: inset 0 0 0 2px var(--ph); }
+html.ui-phosphor .pane.tinted, html.ui-phosphor .pane.tinted.focused { border: none; box-shadow: none; }
+html.ui-phosphor .pane.tinted .pane-bar { background: color-mix(in srgb, var(--accent) 10%, var(--p-bar)); }
+html.ui-phosphor .pane.drop { border: none !important; box-shadow: none !important; }
+html.ui-phosphor .pane.drop::after { box-shadow: inset 0 0 0 2px var(--ph); background: color-mix(in srgb, var(--ph) 6%, transparent); }
+
+/* ---------- pane bar: identity left, state right, one line ---------- */
+html.ui-phosphor .pane-bar { height: 28px; gap: 10px; padding: 0 8px 0 10px; background: var(--p-bar); border-bottom: 1px solid var(--p-line);
+  font: 12px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor .pane.focused .pane-bar { color: var(--p-fg3); }
+html.ui-phosphor .pane-id, html.ui-phosphor .pane.focused .pane-id { color: var(--p-fg); background: none; padding: 0; border-radius: 0; font: 700 12px var(--mono); }
+html.ui-phosphor .pane.focused .pane-id { color: var(--ph); }
+/* the driver's id is inverted; green when focused */
+html.ui-phosphor .pane.driver .pane-id, html.ui-phosphor .pane.driver.focused .pane-id { color: var(--p-bg); background: var(--p-fg); padding: 0 5px; border-radius: 0; }
+html.ui-phosphor .pane.driver.focused .pane-id { background: var(--ph); }
+html.ui-phosphor .pane.broadcast.focused .pane-id { color: var(--p-on); background: var(--p-amber); padding: 0 5px; }
+html.ui-phosphor .pane-name { color: var(--p-fg); background: none; padding: 0; border-radius: 0; font: 400 12px var(--mono); }
+html.ui-phosphor .pane-where { color: var(--p-fg3); font: 12px var(--mono); max-width: 40%; }
+html.ui-phosphor .pane-title { color: var(--p-fg3); font: 12px var(--mono); }
+html.ui-phosphor .dot { width: 7px; height: 7px; border-radius: 1px; border-color: var(--p-edge); }
+/* the colour handle only under the pointer (not merely on focus): one less thing at rest */
+html.ui-phosphor .pane:not(:hover) .dot { visibility: hidden; }
+html.ui-phosphor .pane-bar button { width: 20px; height: 20px; padding: 0; border-radius: 0; color: var(--p-fg3); font: 12px var(--mono); }
+html.ui-phosphor .pane-bar button:hover { color: var(--p-fg); background: var(--p-sel); }
+html.ui-phosphor .pane-bar button.close:hover { color: var(--p-on); background: var(--p-red); }
+/* state: glyph + word always (the text comes from the app). Alarms filled, the rest is text. */
+html.ui-phosphor .status-chip { height: 18px; line-height: 18px; padding: 0 6px; border: none; border-radius: 0; font: 700 12px/18px var(--mono); max-width: 55%; box-shadow: none; }
+html.ui-phosphor .status-chip.needs_input { color: var(--p-on); background: var(--p-amber); }
+html.ui-phosphor .status-chip.failed { color: var(--p-on); background: var(--p-red); }
+html.ui-phosphor .status-chip.working { color: var(--ph); background: none; padding: 0; }
+html.ui-phosphor .status-chip.done { color: var(--p-fg2); background: none; padding: 0; font-weight: 400; }
+/* When the chip carries .sc-label / .sc-why (foundation, optional): only the label is filled, the reason is plain text
+   beside it, as in the mockup ("[● needs you] Allow edit to package.json?"). Without the spans the rules above apply. */
+html.ui-phosphor .status-chip:has(.sc-label) { background: none; padding: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--p-fg); }
+html.ui-phosphor .status-chip:has(.sc-label) .sc-label { flex: none; font-weight: 700; }
+html.ui-phosphor .status-chip:has(.sc-label) .sc-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--p-fg); }
+html.ui-phosphor .status-chip.needs_input:has(.sc-label) .sc-label { color: var(--p-on); background: var(--p-amber); padding: 0 6px; }
+html.ui-phosphor .status-chip.failed:has(.sc-label) .sc-label { color: var(--p-on); background: var(--p-red); padding: 0 6px; }
+html.ui-phosphor .status-chip.working:has(.sc-label) .sc-label { color: var(--ph); }
+html.ui-phosphor .status-chip.done:has(.sc-label) .sc-label { color: var(--p-fg2); font-weight: 400; }
+html.ui-phosphor .status-chip.done:has(.sc-label) .sc-why { color: var(--p-fg2); }
+html.ui-phosphor .status-chip:has(.sc-label) .sc-why:empty { display: none; }
+/* ownership, in type: "◆ driver → #2 #3" and "⌁ driven by #1" */
+html.ui-phosphor .driver-badge { height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--p-fg); font: 400 12px var(--mono); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html.ui-phosphor .ctl-badge { height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--p-fg2); font: 400 12px var(--mono); letter-spacing: 0; }
+html.ui-phosphor .mail-badge { padding: 0; border-radius: 0; background: none; color: var(--ph); font: 700 12px var(--mono); box-shadow: none; }
+html.ui-phosphor .was-chip { padding: 0 6px; border-radius: 0; background: none; color: var(--p-amber); border: 1px dashed var(--p-amber); font: 11px var(--mono); }
+html.ui-phosphor .was-chip:hover { color: var(--p-on); background: var(--p-amber); }
+/* find bar */
+html.ui-phosphor .search { height: 20px; width: 300px; max-width: 45%; font: 12px var(--mono); color: var(--p-fg); background: var(--p-bg); border: 1px solid var(--ph); border-radius: 0; }
+html.ui-phosphor .pane-body { padding: 6px 0 0 10px; }
+
+/* ---------- status line: the tab's states, plain text ---------- */
+html.ui-phosphor #status { height: 24px; align-items: center; gap: 0; padding: 0 6px; background: var(--p-bar); border-top: 1px solid var(--p-line); font: 11.5px var(--mono); color: var(--p-fg2); }
+html.ui-phosphor #status .seg { border: none; padding: 0 6px; height: 100%; color: var(--p-fg2); }
+html.ui-phosphor #status .mode, html.ui-phosphor #st-mode { background: none; color: var(--p-fg3); font-weight: 700; letter-spacing: 0; }
+html.ui-phosphor body.dev #st-mode, html.ui-phosphor body.dev #status .mode { background: #ff7a1a; color: #000; }
+html.ui-phosphor #status .tabname, html.ui-phosphor #st-tab { color: var(--p-fg); }
+html.ui-phosphor #status #st-sum { padding: 0; gap: 16px; align-items: center; }
+html.ui-phosphor #st-sum > span { padding: 0; border: none; }
+html.ui-phosphor #st-sum .s-need { color: var(--p-amber); }
+html.ui-phosphor #st-sum .s-err { color: var(--p-red); }
+html.ui-phosphor #st-sum .s-work { color: var(--ph); }
+html.ui-phosphor #st-sum .s-done { color: var(--p-fg2); }
+html.ui-phosphor #status #st-focus { color: var(--p-fg3); }
+html.ui-phosphor #status .dim, html.ui-phosphor #st-hint { color: var(--p-fg3); border: none; }
+html.ui-phosphor #status .clock { color: var(--p-fg3); border: none; }
+html.ui-phosphor body.broadcasting #status .mode { background: var(--p-amber); color: var(--p-on); }
+html.ui-phosphor body.broadcasting #status .bcast, html.ui-phosphor body.broadcasting #st-bcast { background: var(--p-amber); color: var(--p-on); font-weight: 700; }
+html.ui-phosphor #status .fr-prog .fr-done { color: var(--ph); }
+html.ui-phosphor #status .fr-prog .fr-now { color: var(--p-amber); }
+html.ui-phosphor #status .fr-prog :is(.fr-todo, .fr-lab) { color: var(--p-fg3); }
+
+/* ---------- notices, restore bar ---------- */
+html.ui-phosphor #notice { background: var(--p-raise); color: var(--p-fg); border: 1px solid var(--p-line2); border-left: 2px solid var(--ph); border-radius: 0;
+  box-shadow: 0 12px 32px rgba(0,0,0,.7); font: 12px var(--mono); padding: 7px 14px; }
+html.ui-phosphor #notice.err { border-left-color: var(--p-red); }
+html.ui-phosphor #notice button { color: var(--ph); background: none; border: 1px solid var(--ph); border-radius: 0; font: 12px var(--mono); padding: 0 6px; }
+html.ui-phosphor #notice button:hover { color: var(--p-on); background: var(--ph); }
+html.ui-phosphor #restore-bar { background: var(--p-amber-bg); border-bottom: 1px solid var(--p-amber); color: var(--p-fg); font: 12px var(--mono); padding: 5px 12px; }
+html.ui-phosphor #restore-bar button { font: 12px var(--mono); color: var(--p-fg); background: transparent; border: 1px solid var(--p-edge); border-radius: 0; padding: 2px 10px; }
+html.ui-phosphor #restore-bar button:first-of-type { color: var(--p-amber); border-color: var(--p-amber); }
+html.ui-phosphor #restore-bar button:hover { color: var(--p-on); background: var(--p-amber); border-color: var(--p-amber); }
+
+/* ---------- sheets: Open Project (⌘P), palette (⌘⇧P), shortcut sheet (⌘/) ---------- */
+html.ui-phosphor :is(#launcher, #palette, #shortcuts) { background: rgba(0,0,0,.6); backdrop-filter: none; }
+html.ui-phosphor :is(#launcher, #palette, #shortcuts) .box { position: relative; background: var(--p-raise); border: 1px solid var(--p-line2); border-radius: 6px;
+  box-shadow: 0 24px 64px rgba(0,0,0,.7); }
+/* a prompt in front of the input */
+html.ui-phosphor :is(#launcher, #palette) .box::before { content: ">"; position: absolute; left: 16px; top: 0; height: 46px; color: var(--ph); font: 700 14px/46px var(--mono); pointer-events: none; }
+html.ui-phosphor :is(#launcher, #palette) input { height: 46px; padding: 0 16px 0 36px; font: 14px var(--mono); color: var(--strong); border-bottom: 1px solid #23292c; caret-color: var(--ph); }
+html.ui-phosphor :is(#launcher, #palette) input::placeholder { color: var(--p-fg3); }
+html.ui-phosphor :is(#launcher, #palette) .list { padding: 4px 0; }
+html.ui-phosphor :is(#launcher, #palette) .row { margin: 0; padding: 0 16px; height: 32px; line-height: 32px; border-radius: 0; font: 12.5px/32px var(--mono); color: var(--p-fg); }
+html.ui-phosphor #palette .row { display: flex; }
+html.ui-phosphor #launcher .row.sub { color: var(--p-fg2); padding-left: 30px; }
+html.ui-phosphor :is(#launcher, #palette) .row.sel { background: var(--p-sel); color: var(--p-fg); box-shadow: inset 2px 0 0 var(--ph); }
+html.ui-phosphor :is(#launcher, #palette) .row.empty { color: var(--p-fg3); }
+html.ui-phosphor #palette .row .pd { color: var(--p-fg3); font: 12px var(--mono); }
+html.ui-phosphor #palette .row.sel .pd, html.ui-phosphor #palette .row.sel .kc { color: var(--p-fg2); border-color: transparent; }
+html.ui-phosphor #palette .row .pc { height: 18px; line-height: 18px; padding: 0 6px; border: none; border-radius: 0; font: 700 11.5px/18px var(--mono); }
+html.ui-phosphor #palette .row .pc.needs_input, html.ui-phosphor #palette .row.sel .pc.needs_input { color: var(--p-on); background: var(--p-amber); }
+html.ui-phosphor #palette .row .pc.failed, html.ui-phosphor #palette .row.sel .pc.failed { color: var(--p-on); background: var(--p-red); }
+html.ui-phosphor #palette .row .pc.working, html.ui-phosphor #palette .row.sel .pc.working { color: var(--ph); background: none; padding: 0; }
+html.ui-phosphor #palette .row .pc.done, html.ui-phosphor #palette .row.sel .pc.done { color: var(--p-fg2); background: none; padding: 0; font-weight: 400; }
+html.ui-phosphor :is(#palette, #shortcuts) .ps { padding: 10px 16px 4px; font: 11px var(--mono); color: var(--p-fg3); text-transform: lowercase; letter-spacing: 0; }
+html.ui-phosphor .kc { font: 11px var(--mono); color: var(--p-fg3); border: none; padding: 0 2px; border-radius: 0; }
+html.ui-phosphor :is(#launcher, #palette, #shortcuts) .hint { padding: 0 16px; height: 32px; align-items: center; border-top: 1px solid #23292c; background: transparent;
+  font: 11px/32px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor #launcher .hint { height: auto; min-height: 32px; padding: 7px 16px; line-height: 1.5; white-space: normal; }
+html.ui-phosphor :is(#launcher, #palette, #shortcuts) .hint b { color: var(--p-fg2); font-weight: 400; }
+html.ui-phosphor #shortcuts .sh-head { padding: 10px 16px; border-bottom: 1px solid #23292c; }
+html.ui-phosphor #shortcuts .sh-title { font: 700 13px var(--mono); color: var(--p-fg); }
+html.ui-phosphor #shortcuts .sh-head input { background: var(--p-bg); border: 1px solid var(--p-line2); border-radius: 0; color: var(--p-fg); font: 12.5px var(--mono); padding: 5px 9px; }
+html.ui-phosphor #shortcuts .sh-head input:focus-visible { outline: 1px solid var(--ph); outline-offset: 0; border-color: var(--ph); }
+html.ui-phosphor #shortcuts .sh-esc { font: 11px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor #shortcuts .sh-body { overflow-x: hidden; }
+html.ui-phosphor #shortcuts .sh-row { font: 12px var(--mono); color: var(--p-fg); padding: 3px 16px; }
+html.ui-phosphor #shortcuts .sh-row.empty { color: var(--p-fg3); }
+
+/* ---------- project switcher (HTML popover) ---------- */
+html.ui-phosphor #pj-pop { background: var(--p-raise); border: 1px solid var(--p-line2); border-radius: 6px; box-shadow: 0 24px 64px rgba(0,0,0,.7); font: 12px var(--mono); color: var(--p-fg); padding: 6px 0; }
+html.ui-phosphor #pj-pop .pj-head { font: 11px var(--mono); color: var(--p-fg3); letter-spacing: 0; text-transform: lowercase; }
+html.ui-phosphor #pj-pop .pj-row { border-radius: 0; margin: 0; }
+html.ui-phosphor #pj-pop .pj-row.sel, html.ui-phosphor #pj-pop .pj-row:hover { background: var(--p-sel); box-shadow: inset 2px 0 0 var(--ph); }
+html.ui-phosphor #pj-pop .pj-row.pj-action { color: var(--p-fg2); }
+html.ui-phosphor #pj-pop .pj-row.pane-drop { outline: 1px dashed var(--ph); }
+html.ui-phosphor #pj-pop .pj-rname { font: 12px var(--mono); }
+html.ui-phosphor #pj-pop .pj-row.current .pj-rname { font-weight: 700; }
+html.ui-phosphor #pj-pop :is(.pj-root, .pj-tabs, .pj-key) { color: var(--p-fg3); font: 11.5px var(--mono); }
+html.ui-phosphor #pj-pop .pj-need { color: var(--p-on); background: var(--p-amber); border-radius: 0; }
+html.ui-phosphor #pj-pop .pj-err { color: var(--p-on); background: var(--p-red); border-radius: 0; }
+html.ui-phosphor #pj-pop .pj-need:empty, html.ui-phosphor #pj-pop .pj-err:empty { background: none; }
+html.ui-phosphor #pj-pop .pj-check { color: var(--ph); }
+html.ui-phosphor #pj-pop :is(.pj-note, .pj-hint) { color: var(--p-fg3); font: 11px var(--mono); }
+html.ui-phosphor #pj-pop .pj-sep { background: var(--p-line2); }
+
+/* ---------- Overview (⌘I): reads like ps, not like a dashboard ---------- */
+html.ui-phosphor #overview { width: 420px; margin: 0; background: var(--p-bar); border: none; border-left: 1px solid var(--p-line); border-radius: 0; box-shadow: none;
+  font: 12px var(--mono); color: var(--p-fg); }
+html.ui-phosphor body.ov-overlay #overview { box-shadow: -16px 0 40px rgba(0,0,0,.7); }
+html.ui-phosphor #overview .ov-header { height: 30px; align-items: center; padding: 0 12px; gap: 10px; border-bottom: 1px solid var(--p-line); }
+html.ui-phosphor #overview .ov-title { font: 700 12px var(--mono); color: var(--p-fg); text-transform: lowercase; letter-spacing: 0; }
+html.ui-phosphor #overview .ov-sum { font: 12px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor #overview .ov-close { color: var(--p-fg3); font: 12px var(--mono); }
+html.ui-phosphor #overview .ov-close:hover { color: var(--p-fg); }
+html.ui-phosphor #overview .ov-filters { gap: 0; margin: 0; padding: 0 4px; height: 32px; flex-wrap: nowrap; align-items: stretch; border-bottom: 1px solid var(--p-line); background: none; border-radius: 0; }
+html.ui-phosphor #overview .ov-filters button { height: 32px; padding: 0 8px; border: none; border-radius: 0; background: none; color: var(--p-fg2); font: 400 12px var(--mono); box-shadow: none; white-space: nowrap; }
+html.ui-phosphor #overview .ov-filters button:hover { color: var(--p-fg); }
+html.ui-phosphor #overview .ov-filters button { text-transform: lowercase; }
+/* project › tab is already the group header above each row: drop the repeat in the docked panel */
+html.ui-phosphor #overview .ov-where { display: none; }
+html.ui-phosphor #overview .ov-filters button.on { color: var(--p-fg); background: none; box-shadow: inset 0 -2px 0 var(--ph); font-weight: 400; }
+html.ui-phosphor #overview .ov-search { margin: 0; height: 30px; padding: 0 12px; border: none; border-bottom: 1px solid var(--p-line); border-radius: 0; background: transparent; color: var(--p-fg); font: 12px var(--mono); }
+html.ui-phosphor #overview .ov-search::placeholder { color: var(--p-fg3); }
+html.ui-phosphor #overview .ov-search:focus { border-bottom-color: var(--ph); outline: none; }
+html.ui-phosphor #overview .ov-body { border-top: none; padding-top: 4px; }
+html.ui-phosphor #overview .ov-body:focus-visible { box-shadow: inset 0 0 0 1px var(--ph); }
+html.ui-phosphor #overview .ov-foot { border-top: 1px solid var(--p-line); background: none; padding: 0 12px; height: 26px; font: 11px/26px var(--mono); color: var(--p-fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.ui-phosphor #overview .ov-empty { color: var(--p-fg2); }
+html.ui-phosphor :is(#overview .ov-link, .ov-open-link) { color: var(--ph); font-family: var(--mono); }
+html.ui-phosphor .ov-project { padding: 10px 12px 3px; gap: 8px; font: 700 12px var(--mono); color: var(--p-fg); }
+html.ui-phosphor .ov-project .ov-caret { color: var(--p-fg3); }
+html.ui-phosphor .ov-project :is(.ov-need, .ov-err) { padding: 0; border-radius: 0; background: none; box-shadow: none; font: 700 11px var(--mono); }
+html.ui-phosphor .ov-project .ov-need { color: var(--p-amber); }
+html.ui-phosphor .ov-project .ov-err { color: var(--p-red); }
+html.ui-phosphor .ov-tab { padding: 4px 12px 2px 24px; font: 12px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor .ov-tab.current { color: var(--p-fg2); }
+html.ui-phosphor .ov-row { margin: 0; padding: 5px 12px 6px 24px; border: none; border-radius: 0; background: transparent; font: 12px var(--mono); box-shadow: none; }
+html.ui-phosphor .ov-row:hover { background: var(--p-raise); border: none; }
+html.ui-phosphor .ov-row.sel { background: var(--p-sel); box-shadow: inset 0 0 0 1px var(--p-edge); }
+html.ui-phosphor .ov-row.current { background: var(--p-sel); box-shadow: inset 2px 0 0 var(--ph); }
+html.ui-phosphor .ov-row.current.sel { box-shadow: inset 2px 0 0 var(--ph), inset 0 0 0 1px var(--p-edge); }
+html.ui-phosphor .ov-top { gap: 10px; }
+/* the state column: a word with its glyph; only alarms and working take colour */
+html.ui-phosphor .ov-chip { min-width: 96px; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; color: var(--p-fg3); font: 400 12px var(--mono); }
+html.ui-phosphor .ov-chip.k-needs { color: var(--p-amber); background: none; font-weight: 700; }
+html.ui-phosphor .ov-chip.k-error { color: var(--p-red); background: none; font-weight: 700; }
+html.ui-phosphor .ov-chip.k-working { color: var(--ph); background: none; font-weight: 700; }
+html.ui-phosphor .ov-chip.k-done { color: var(--p-fg2); background: none; }
+html.ui-phosphor .ov-who { font: 12px var(--mono); color: var(--p-fg); }
+html.ui-phosphor .ov-age { font: 12px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor :is(.ov-where, .ov-task) { font: 12px var(--mono); color: var(--p-fg3); padding-left: 106px; }
+html.ui-phosphor .ov-doing { color: var(--p-fg); font: 12px/1.4 var(--mono); padding-left: 106px; }
+html.ui-phosphor .ov-drive { color: var(--p-fg2); font: 12px var(--mono); padding-left: 106px; }
+html.ui-phosphor .ov-pull { height: 20px; padding: 0 6px; border-radius: 0; border: 1px solid var(--p-edge); background: var(--p-sel); color: var(--p-fg); font: 11px/18px var(--mono); }
+html.ui-phosphor .ov-pull:hover { border-color: var(--ph); color: var(--ph); }
+html.ui-phosphor .ov-head-compact { padding: 8px 12px 4px; font: 11px var(--mono); color: var(--p-fg3); letter-spacing: 0; text-transform: lowercase; }
+/* zoom side list (same rows, narrower: no indent column) */
+html.ui-phosphor .grid.has-zoom:not(.zoom-alone) .zoom-side { background: var(--p-bar); gap: 0; padding: 0; border: none; border-radius: 0; box-shadow: none; }
+html.ui-phosphor .zoom-side .ov-row { margin: 0; padding-left: 14px; }
+html.ui-phosphor .zoom-side :is(.ov-where, .ov-task, .ov-doing, .ov-drive) { padding-left: 0; }
+html.ui-phosphor .zoom-side .ov-chip { min-width: 0; }
+html.ui-phosphor .zs-head { font: 11px var(--mono); color: var(--p-fg3); text-transform: lowercase; letter-spacing: 0; }
+html.ui-phosphor .zs-row { background: transparent; border: none; border-left: 2px solid var(--p-edge); border-radius: 0; margin: 0; font: 12px var(--mono); }
+html.ui-phosphor .zs-row:hover { background: var(--p-raise); }
+html.ui-phosphor .zs-row.working { border-left-color: var(--ph); } html.ui-phosphor .zs-row.working .zs-state { color: var(--ph); }
+html.ui-phosphor .zs-row.done { border-left-color: var(--p-fg2); } html.ui-phosphor .zs-row.done .zs-state { color: var(--p-fg2); }
+html.ui-phosphor .zs-row.failed { border-left-color: var(--p-red); } html.ui-phosphor .zs-row.failed .zs-state { color: var(--p-red); }
+html.ui-phosphor .zs-row.needs_input { border-left-color: var(--p-amber); }
+html.ui-phosphor .zs-row.needs_input .zs-state { color: var(--p-on); background: var(--p-amber); border-radius: 0; }
+html.ui-phosphor .zs-row.is-driver .zs-num { color: var(--p-bg); background: var(--p-fg); border-radius: 0; }
+html.ui-phosphor .zs-where { color: var(--p-fg3); }
+
+/* ---------- file explorer ---------- */
+html.ui-phosphor #explorer { background: var(--p-bar); border-right: 1px solid var(--p-line); font: 12px var(--mono); color: var(--p-fg); }
+html.ui-phosphor .ex-panel + .ex-panel { border-top: 1px solid var(--p-line2); }
+html.ui-phosphor .ex-head { height: 28px; border-bottom: 1px solid var(--p-line); }
+html.ui-phosphor .ex-title { font: 700 11px var(--mono); color: var(--p-fg3); letter-spacing: 0; text-transform: lowercase; }
+html.ui-phosphor #explorer.split .ex-panel.active .ex-title { color: var(--ph); }
+html.ui-phosphor :is(.ex-head, .ex-views) button { font: 12px var(--mono); color: var(--p-fg3); border-radius: 0; }
+html.ui-phosphor :is(.ex-head, .ex-views) button:hover { color: var(--p-fg); border-color: var(--p-line2); background: var(--p-raise); }
+html.ui-phosphor .ex-head button.on { color: var(--ph); }
+html.ui-phosphor .ex-bar { border-bottom: 1px solid var(--p-line); }
+html.ui-phosphor .ex-path, html.ui-phosphor .ex-panel + .ex-panel .ex-path { font: 11.5px var(--mono); color: var(--p-fg2); }
+html.ui-phosphor .ex-crumb { border-radius: 0; }
+html.ui-phosphor .ex-crumb:last-child { color: var(--p-fg); }
+html.ui-phosphor .ex-crumb:hover { background: var(--p-raise); color: var(--p-fg); }
+html.ui-phosphor .ex-sep { color: var(--p-fg3); }
+html.ui-phosphor .ex-views { background: var(--p-bg); border: 1px solid var(--p-line); border-radius: 0; }
+html.ui-phosphor .ex-views button.on { background: var(--p-sel); color: var(--p-fg); box-shadow: inset 0 -2px 0 var(--ph); }
+html.ui-phosphor .ex-row, html.ui-phosphor .ex-row.dir { color: var(--p-fg); }
+html.ui-phosphor .ex-row:hover { background: var(--p-raise); }
+html.ui-phosphor .ex-row.sel { background: var(--p-sel); }
+html.ui-phosphor .ex-tree:focus .ex-row.sel { background: var(--p-sel); box-shadow: inset 2px 0 0 var(--ph); }
+html.ui-phosphor .ex-row.lead { box-shadow: inset 2px 0 0 var(--ph); }
+html.ui-phosphor .ex-row.dir .ex-ico { border-color: var(--p-fg2); border-radius: 0; }
+html.ui-phosphor :is(.ex-row, .ex-crumb, .ex-col).drop-target { background: var(--ph-bg) !important; box-shadow: inset 0 0 0 1px var(--ph); }
+html.ui-phosphor .ex-tree.drop-target { background: var(--ph-bg); box-shadow: inset 0 0 0 1px var(--ph); }
+html.ui-phosphor .ex-tree:focus-visible { box-shadow: inset 0 0 0 1px var(--ph); }
+html.ui-phosphor .ex-rename { color: var(--p-fg); background: var(--p-bg); border-color: var(--ph); border-radius: 0; font: 12px var(--mono); }
+html.ui-phosphor .ex-note { color: var(--p-fg3); }
+html.ui-phosphor .ex-lhead { background: var(--p-bar); border-bottom: 1px solid var(--p-line); font: 11px var(--mono); color: var(--p-fg3); }
+html.ui-phosphor :is(.c-date, .c-size, .c-kind) { color: var(--p-fg3); font: 11px var(--mono); }
+html.ui-phosphor .v-icons .ex-row.tile { border-radius: 0; }
+html.ui-phosphor .v-icons .ex-row.tile:hover { background: var(--p-raise); }
+html.ui-phosphor .v-icons .ex-row.tile.sel .ex-nicon { background: var(--p-sel); border-radius: 0; }
+html.ui-phosphor .v-icons .ex-row.tile.sel .ex-name { background: var(--ph); color: var(--p-on); border-radius: 0; }
+html.ui-phosphor .ex-col { border-right: 1px solid var(--p-line); }
+html.ui-phosphor .ex-col .ex-row.open, html.ui-phosphor .ex-tree:focus .ex-col .ex-row.open:not(.sel) { background: var(--p-raise); }
+html.ui-phosphor .pv-name { color: var(--p-fg); font: 700 12.5px var(--mono); }
+html.ui-phosphor :is(.pv-kind, .pv-date, .pv-hint) { color: var(--p-fg3); opacity: 1; }
+html.ui-phosphor #ex-hint { font: 11px var(--mono); color: var(--p-fg3); border-top: 1px solid var(--p-line); }
+html.ui-phosphor #ex-hint.ok { color: var(--ph); }
+html.ui-phosphor #ex-hint.err { color: var(--p-on); background: var(--p-red); }
+html.ui-phosphor #ex-resize:hover, html.ui-phosphor body.resizing #ex-resize { background: color-mix(in srgb, var(--ph) 35%, transparent); }
+
+/* ---------- first run: welcome card, code folder, demo, coach marks, tip bar ---------- */
+html.ui-phosphor .fr-overlay { background: rgba(0,0,0,.62); backdrop-filter: none; font-family: var(--mono); }
+html.ui-phosphor .fr-card { background: var(--p-raise); border: 1px solid var(--p-line2); border-radius: 6px; box-shadow: 0 24px 64px rgba(0,0,0,.7);
+  color: var(--p-fg); padding: 22px 24px 14px; font: 12.5px/1.55 var(--mono); }
+html.ui-phosphor .fr-card h2 { font: 700 18px/1.3 var(--mono); letter-spacing: 0; color: var(--strong); margin: 6px 0 14px; }
+html.ui-phosphor .fr-code h2 { font-size: 15px; }
+html.ui-phosphor .fr-hello { color: var(--ph); font: 700 11px var(--mono); letter-spacing: 0; text-transform: lowercase; }
+html.ui-phosphor .fr-card code { color: var(--p-fg); background: var(--p-bg); border-radius: 0; font: 12px var(--mono); }
+html.ui-phosphor :is(.fr-card, .fr-coach, #fr-tip) kbd { min-width: 0; height: 18px; padding: 0 5px; color: var(--p-fg); background: var(--p-bg); border: 1px solid var(--p-line2); border-radius: 2px; font: 11px var(--mono); }
+html.ui-phosphor .fr-card button, html.ui-phosphor .fr-coach button { font-family: var(--mono); }
+html.ui-phosphor .fr-opt { border: 1px solid var(--p-line2); border-radius: 0; background: var(--p-bar); color: var(--p-fg); padding: 12px 14px; font: 12.5px/1.5 var(--mono); }
+html.ui-phosphor .fr-opt:hover { border-color: var(--p-edge); }
+html.ui-phosphor .fr-opt.fr-cur, html.ui-phosphor .fr-opt:focus, html.ui-phosphor .fr-opt:focus-visible { border-color: var(--ph); background: var(--p-sel);
+  box-shadow: inset 2px 0 0 var(--ph); outline: none; }
+html.ui-phosphor .fr-ic { width: 34px; height: 34px; border-radius: 0; border: 1px solid var(--p-edge); background: var(--p-bg); color: var(--ph); font: 700 13px var(--mono); }
+html.ui-phosphor .fr-tx b { font: 700 13px/1.4 var(--mono); color: var(--p-fg); }
+html.ui-phosphor :is(.fr-meta, .fr-foot, .fr-ft, .fr-lab) { color: var(--p-fg3); }
+html.ui-phosphor .fr-pill { color: var(--p-fg2); background: none; border: 1px solid var(--p-edge); border-radius: 0; font: 11px/16px var(--mono); padding: 0 6px; }
+html.ui-phosphor .fr-det { background: var(--p-bg); border: 1px solid var(--p-line); border-radius: 0; color: var(--p-fg); font: 12px/1.6 var(--mono); }
+html.ui-phosphor .fr-ok { color: var(--ph); } html.ui-phosphor .fr-no { color: var(--p-fg3); } html.ui-phosphor .fr-warn { color: var(--p-amber); }
+html.ui-phosphor .fr-pbtn { color: var(--p-on); background: var(--ph); border: 1px solid var(--ph); border-radius: 3px; font: 700 12.5px var(--mono); }
+html.ui-phosphor .fr-sbtn { color: var(--p-fg); background: transparent; border: 1px solid var(--p-edge); border-radius: 3px; font: 12.5px var(--mono); }
+html.ui-phosphor .fr-sbtn:hover { border-color: var(--p-fg); }
+html.ui-phosphor .fr-link, html.ui-phosphor #fr-tip .fr-t { color: var(--ph); font-family: var(--mono); }
+html.ui-phosphor :is(.fr-card, .fr-coach, #fr-tip) button:focus-visible { outline: 1px solid var(--ph); outline-offset: 2px; }
+html.ui-phosphor .fr-code { border: 1px solid var(--p-line2); padding: 0; }
+html.ui-phosphor .fr-it { font: 12.5px var(--mono); color: var(--p-fg); border-radius: 0; }
+html.ui-phosphor .fr-it.sel, html.ui-phosphor .fr-it[role="radio"]:focus-visible { background: var(--p-sel); color: var(--p-fg); box-shadow: inset 2px 0 0 var(--ph); }
+html.ui-phosphor .fr-it .fr-rad { border-color: var(--p-edge); }
+html.ui-phosphor .fr-it.sel .fr-rad { border-color: var(--ph); background: radial-gradient(var(--ph) 0 3px, transparent 4px); }
+html.ui-phosphor .fr-it .fr-ct { color: var(--p-fg3); font-family: var(--mono); }
+html.ui-phosphor .fr-it.sel .fr-ct, html.ui-phosphor .fr-it:focus-visible .fr-ct { color: var(--p-fg2); }
+html.ui-phosphor .fr-it.fr-off { color: var(--p-fg3); }
+html.ui-phosphor .fr-code .fr-ft { border-top: 1px solid var(--p-line2); background: transparent; }
+html.ui-phosphor .fr-steps .fr-no { border-color: var(--p-edge); border-radius: 0; color: var(--p-fg); }
+html.ui-phosphor .fr-ch { color: var(--p-fg); background: transparent; border: 1px solid var(--p-edge); border-radius: 0; font: 12px var(--mono); }
+html.ui-phosphor .fr-ch.on { color: var(--p-on); background: var(--ph); border-color: var(--ph); }
+html.ui-phosphor .fr-warn-box { border: 1px solid var(--p-amber); border-radius: 0; background: var(--p-amber-bg); }
+html.ui-phosphor .fr-warn-box > span:first-child { color: var(--p-amber); }
+html.ui-phosphor .fr-warn-box b { color: var(--strong); }
+html.ui-phosphor .fr-coach { background: var(--p-raise); border: 1px solid var(--ph); border-radius: 0; box-shadow: 0 16px 40px rgba(0,0,0,.7); color: var(--p-fg); font: 12.5px/1.5 var(--mono); }
+html.ui-phosphor .fr-coach b { font: 700 12.5px var(--mono); color: var(--strong); }
+html.ui-phosphor .fr-coach :is(.fr-ct, .fr-x) { color: var(--p-fg3); }
+html.ui-phosphor .fr-coach::before { background: var(--p-raise); border-color: var(--ph); }
+html.ui-phosphor .fr-ring { border: 1px solid var(--ph); border-radius: 0; box-shadow: 0 0 0 3px var(--ph-bg); }
+html.ui-phosphor #fr-tip { background: var(--p-bar); border-top: 1px solid var(--p-line); color: var(--p-fg); font: 12px var(--mono); }
+html.ui-phosphor #fr-tip button { color: var(--p-fg3); }
+
+/* ---------- motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html.ui-phosphor * { transition: none !important; animation: none !important; }
+}
+
+/* status strip (renderer.js): the toolbar's own bar colour; amber fill with dark ink for need you */
+html.ui-phosphor #pj-strip { --strip-bg: var(--p-bar); --strip-ink: var(--p-on); border-bottom: 1px solid var(--p-line); padding: 0 12px; }
+html.ui-phosphor #pj-strip button { border-radius: 3px; }
+html.ui-phosphor #pj-strip .pj-sc.current { background: var(--p-raise); }

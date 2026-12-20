@@ -1,0 +1,128 @@
+# Release workflow for Runcom.
+# On a v* tag: run the selftest, build the release architectures (Apple Silicon only while Intel is paused; list in package.json "gridterm"."releaseArchs"), wrap each in a DMG, write SHA256SUMS,
+# and create a DRAFT GitHub release. Nothing is published automatically: a person reviews the draft and publishes it.
+# Signing and notarization run only if the secrets exist (see "Signing" below); otherwise the build is unsigned and says so.
+#
+# Signing: create a GitHub environment named "release" (required reviewer = maintainer, tags v* only) holding
+#   MACOS_CERT_P12_BASE64, MACOS_CERT_PASSWORD   Developer ID Application certificate (.p12, base64)
+#   ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID         App Store Connect API key, for notarytool
+# Actions are pinned to full commit SHAs (version in the comment). Dependabot can keep them current.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tag must match package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - name: Selftest (opens 4 shells; fails on timeout)
+        run: node scripts/selftest.js --timeout 90
+
+  release:
+    needs: test
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+    env:
+      HAVE_CERT: ${{ secrets.MACOS_CERT_P12_BASE64 != '' }}
+      HAVE_NOTARY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Signing (skipped without credentials)
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          P8: ${{ secrets.ASC_KEY_P8 }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [ "$HAVE_CERT" != "true" ]; then
+            echo "::warning::No Apple signing certificate in the 'release' environment: this build will be UNSIGNED and NOT notarized. Do not publish it as the official release."
+            exit 0
+          fi
+          KC="$RUNNER_TEMP/build.keychain-db"; KCPW="$(openssl rand -hex 16)"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          printf '%s' "$P12" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" login.keychain
+          IDENTITY="$(security find-identity -v -p codesigning "$KC" | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -1)"
+          if [ -z "$IDENTITY" ]; then echo "::error::The certificate has no 'Developer ID Application' identity"; exit 1; fi
+          echo "APPLE_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          if [ "$HAVE_NOTARY" = "true" ]; then
+            printf '%s' "$P8" > "$RUNNER_TEMP/asc.p8"
+            echo "ASC_KEY_PATH=$RUNNER_TEMP/asc.p8" >> "$GITHUB_ENV"
+            echo "ASC_KEY_ID=$KEY_ID" >> "$GITHUB_ENV"
+            echo "ASC_ISSUER_ID=$ISSUER_ID" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No App Store Connect API key: apps will be signed but NOT notarized."
+          fi
+
+      # Packages each release architecture (each with its own native modules; the build fails if one has the wrong architecture),
+      # makes both DMGs and writes dist/SHA256SUMS.
+      - name: Build the release architectures, DMGs and checksums
+        run: bash scripts/make-dmg.sh
+
+      - name: Verify signature (only when signed)
+        if: env.HAVE_CERT == 'true'
+        run: |
+          P=$(node -p "require('./package.json').productName")
+          for a in $(node -p "((require('./package.json').gridterm||{}).releaseArchs||['arm64']).join(' ')"); do
+            codesign --verify --deep --strict --verbose=2 "dist/$P-darwin-$a/$P.app"
+          done
+          if [ "$HAVE_NOTARY" = "true" ]; then
+            for a in $(node -p "((require('./package.json').gridterm||{}).releaseArchs||['arm64']).join(' ')"); do spctl -a -vvv -t exec "dist/$P-darwin-$a/$P.app"; done
+          fi
+
+      - name: Create DRAFT release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          P=$(node -p "require('./package.json').productName")
+          {
+            if [ "$HAVE_CERT" != "true" ]; then echo "> **UNSIGNED BUILD.** Not notarized; do not publish as an official release."; echo; fi
+            awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## / {f=0} f' CHANGELOG.md
+            echo
+            echo "Verify your download: \`shasum -a 256 -c SHA256SUMS\` (in the folder with the DMG)."
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --draft --verify-tag --title "$P $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            dist/"$P"-"$VERSION"-*.dmg dist/SHA256SUMS
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/asc.p8" "$RUNNER_TEMP/cert.p12"

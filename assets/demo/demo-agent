@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the demo's scripted stand-in agent with Runcom's own binary, so no node or AI agent needs to be installed.
+# Outside a Runcom pane it falls back to node.
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -n "$GRIDTERM_EXE" ] && [ -x "$GRIDTERM_EXE" ]; then
+  ELECTRON_RUN_AS_NODE=1 exec "$GRIDTERM_EXE" "$here/tools/demo-agent.js" "$@"
+fi
+exec node "$here/tools/demo-agent.js" "$@"

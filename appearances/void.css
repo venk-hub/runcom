@@ -1,0 +1,379 @@
+/* ============================================================================================
+   VOID · Runcom appearance
+   Near-black, monochrome, mono throughout. No borders, no glow. One accent, --v-signal, used only
+   for what needs you (needs you: filled; error: outlined). Working = grey text, done = white text.
+   Every rule is scoped under html.ui-void (appearances/README.md).
+   Contrast (tokens.md): text ≥ 4.5:1 on every surface, rings and state marks ≥ 3:1.
+   ============================================================================================ */
+
+html.ui-void {
+  /* Void tokens */
+  --v-void: #000000;      /* window, toolbar, gaps */
+  --v-pane: #0b0b0c;      /* panes, panels: one surface */
+  --v-raised: #161618;    /* active tab, hover, current row */
+  --v-over: #1a1a1d;      /* palette, popovers, cards */
+  --v-sel: #27272c;       /* selected row in a list on --v-over */
+  --v-strong: #f4f4f5;    /* 15.8:1 on --v-over */
+  --v-text: #c9c9ce;      /* 10.5:1 */
+  --v-muted: #8e8e96;     /* 5.34:1 on --v-over, 4.57:1 on --v-sel: the lowest text tier */
+  --v-line: #6a6a72;      /* 3.24:1 on --v-over: the only boundary colour */
+  --v-signal: #ff8a1f;    /* 7.36:1 on --v-over: only for what needs you */
+  --v-on-signal: #140a00; /* 8.3:1 on --v-signal */
+  --v-ring: 0 0 0 1px var(--v-line), 0 30px 80px rgba(0, 0, 0, .8);
+
+  /* The base token names pointed at Void values, so every rule in style.css written with tokens follows */
+  --bg0: var(--v-void); --bg1: var(--v-pane); --bg2: var(--v-raised);
+  --line: #1c1c1f; --line2: var(--v-line); --edge: var(--v-line);
+  --fg: var(--v-text); --dim: var(--v-muted); --strong: var(--v-strong);
+  --neon: var(--v-strong);   /* focus / done / "on" = white */
+  --cyan: var(--v-muted);    /* working / driven = grey */
+  --purple: var(--v-strong); /* driver = white text */
+  --amber: var(--v-signal);  /* needs you */
+  --red: var(--v-signal);    /* error shares the signal; told apart by outline + ✗ */
+  --term-bg: var(--v-pane);
+}
+html.ui-void, html.ui-void body { background: var(--v-void); color: var(--v-text); font-family: var(--mono); -webkit-font-smoothing: antialiased; }
+html.ui-void :focus-visible { outline-color: var(--v-strong); }
+html.ui-void ::selection { background: var(--v-sel); color: var(--v-strong); }
+html.ui-void ::-webkit-scrollbar-thumb { background: #2a2a2e; border-radius: 4px; }
+html.ui-void ::-webkit-scrollbar-thumb:hover { background: var(--v-line); }
+html.ui-void kbd { font: 500 11px var(--mono); color: var(--v-muted); }
+
+/* ---------- toolbar: project, tabs, need-you. Nothing else at rest ---------- */
+html.ui-void #toolbar { height: 40px; background: var(--v-void); border-bottom: none; box-shadow: none; gap: 2px; padding-right: 12px; font-size: 12px; }
+html.ui-void #toolbar.multi { box-shadow: none; }
+html.ui-void body.dev #toolbar, html.ui-void body.dev #toolbar.multi { box-shadow: inset 0 2px 0 #ff7a1a; }
+html.ui-void #toolbar button, html.ui-void #toolbar select { font: 12px var(--mono); color: var(--v-text); background: none; border: 1px solid transparent; border-radius: 6px; }
+html.ui-void #toolbar button:hover, html.ui-void #toolbar select:hover { color: var(--v-strong); background: var(--v-raised); border-color: transparent; }
+html.ui-void #toolbar button:focus-visible { outline: 2px solid var(--v-strong); outline-offset: 1px; }
+html.ui-void #toolbar kbd { color: var(--v-muted); font-size: 11px; }
+html.ui-void .brand { gap: 6px; }
+html.ui-void .brand .logo { filter: none; }
+html.ui-void #toolbar #pj-chip { font: 600 12px var(--mono); color: var(--v-strong); background: none; border: none; height: 26px; padding: 0 8px; gap: 8px; }
+html.ui-void #toolbar #pj-chip:hover { background: var(--v-raised); }
+html.ui-void #pj-chip .pj-dot, html.ui-void .ov-project .pj-dot { display: none; }
+html.ui-void #pj-pop .pj-dot { visibility: hidden; }
+html.ui-void #pj-chip .pj-caret { color: var(--v-muted); }
+html.ui-void #pj-chip.pane-drop { outline: 1px dashed var(--v-strong); outline-offset: -2px; }
+html.ui-void #toolbar #pj-elsewhere { background: none; color: var(--v-signal); border: none; font: 700 12px var(--mono); padding: 0 4px; }
+html.ui-void #toolbar #pj-elsewhere:hover { background: var(--v-raised); color: var(--v-signal); }
+html.ui-void .dev-tag { border-radius: 4px; }
+html.ui-void #toolbar #pj-attn { height: 24px; padding: 0 11px; border-radius: 12px; border: none; background: var(--v-signal); color: var(--v-on-signal); font: 700 12px var(--mono); }
+html.ui-void #toolbar #pj-attn:hover { background: var(--v-signal); color: var(--v-on-signal); box-shadow: 0 0 0 1px var(--v-void), 0 0 0 2px var(--v-signal); }
+html.ui-void #toolbar #pj-attn kbd { color: var(--v-on-signal); opacity: 1; font-weight: 500; }
+/* "on" states, when a hidden button is shown again by another layer */
+html.ui-void #toolbar #btn-overview.on, html.ui-void #toolbar #btn-files.on { color: var(--v-strong) !important; background: var(--v-raised); border-color: transparent !important; }
+/* the one control Void adds back at rest: the command palette key, ⌘⇧P, last in the toolbar. No border, no fill, muted
+   (6.46:1 on black) until hover. :not([hidden]) leaves the renderer's own show/hide (it unhides it only when a palette exists). */
+html.ui-void.ui-min #toolbar #btn-palette:not([hidden]) { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; margin-left: 6px; border: none; border-radius: 6px; background: none; color: var(--v-muted); font: 500 11px var(--mono); letter-spacing: 0; }
+html.ui-void.ui-min #toolbar #btn-palette:not([hidden]):hover { color: var(--v-strong); background: var(--v-raised); }
+
+/* tabs: plain words; the active one sits on a lighter surface */
+html.ui-void #tabs { height: 26px; gap: 2px; margin-left: 6px; }
+html.ui-void .tab { height: 26px; padding: 0 10px; gap: 8px; border: none; border-radius: 6px; color: var(--v-muted); font-size: 12px; }
+html.ui-void .tab:hover { color: var(--v-text); background: var(--v-raised); }
+html.ui-void .tab.active { color: var(--v-strong); background: var(--v-raised); border: none; }
+html.ui-void body.broadcasting .tab.active { box-shadow: inset 0 -2px 0 var(--v-signal); }
+html.ui-void .tab-num { display: none; }
+html.ui-void .tab-count, html.ui-void .tab.active .tab-count { background: none; color: var(--v-muted); font-weight: 400; padding: 0; font-size: 12px; }
+html.ui-void .tab.attention .tab-name::after { content: ' ●'; color: var(--v-signal); }
+html.ui-void .tab.attention .tab-name[data-need]::after { content: '●' attr(data-need); margin-left: 8px; padding: 0; background: none; color: var(--v-signal); font-weight: 700; font-size: 12px; border-radius: 0; }
+html.ui-void .tab:has(.tab-name[data-need]) .tab-count { display: none; }
+html.ui-void .tab.activity::after { position: static; order: -1; flex: none; width: 4px; height: 4px; margin-right: -2px; background: var(--v-muted); box-shadow: none; }
+html.ui-void #toolbar .tab-x { color: var(--v-muted); border-radius: 4px; }
+html.ui-void #toolbar .tab-x:hover { color: var(--v-strong); background: #2a2a2e; }
+html.ui-void .tab-rename { font: 12px var(--mono); background: var(--v-void); color: var(--v-strong); border: 1px solid var(--v-line); border-radius: 4px; }
+html.ui-void #toolbar #btn-new-tab { color: var(--v-muted) !important; padding: 2px 8px !important; }
+html.ui-void #toolbar:not(:hover) #btn-new-tab:not(.pane-drop):not(:focus-visible) { visibility: hidden; }
+html.ui-void .tab.pane-drop, html.ui-void #btn-new-tab.pane-drop, html.ui-void .tab.merge-target { outline: 1px solid var(--v-strong) !important; outline-offset: -1px; background: var(--v-raised) !important; }
+html.ui-void body.pane-dragging .tab, html.ui-void body.pane-dragging #btn-new-tab { outline-color: var(--v-line); }
+html.ui-void #tab-insert { background: var(--v-strong); }
+html.ui-void #tab-merge-label { color: var(--v-void); background: var(--v-strong); border-radius: 5px; font: 600 11px var(--mono); }
+
+/* broadcast: a dangerous mode, so it gets the signal */
+html.ui-void #bcast-banner { background: var(--v-signal); color: var(--v-on-signal); letter-spacing: 0; font: 700 12px var(--mono); padding: 4px 0; }
+
+/* ---------- grid and panes ---------- */
+html.ui-void .grid { background: var(--v-void); gap: 8px; padding: 0 8px 8px; }
+html.ui-void .pane { background: var(--v-pane); border: none; border-radius: 10px; box-shadow: none; transition: none; }
+html.ui-void .pane.focused, html.ui-void .pane.driver, html.ui-void .pane.driver.focused,
+html.ui-void .pane.driven:not(.focused), html.ui-void .pane.tinted, html.ui-void .pane.tinted.focused { border: none; box-shadow: none; }
+/* only what needs you gets a line: 1 px of signal (needs you and error) */
+html.ui-void .pane.needs-you, html.ui-void .pane.needs-you:not(.focused), html.ui-void .pane.needs-you.focused,
+html.ui-void .pane:has(.status-chip.failed), html.ui-void .pane.focused:has(.status-chip.failed),
+html.ui-void .pane.driven.needs-you:not(.focused), html.ui-void .pane.driven:not(.focused):has(.status-chip.failed) { border: none; box-shadow: 0 0 0 1px var(--v-signal); }
+html.ui-void .pane.broadcast, html.ui-void .pane.broadcast.focused { border: none; box-shadow: none; outline: 1px dashed var(--v-signal); outline-offset: -1px; }
+html.ui-void .pane.drop { border: none !important; box-shadow: 0 0 0 1px var(--v-strong) !important; }
+
+html.ui-void .pane-bar { height: 34px; padding: 0 12px 0 14px; gap: 10px; background: transparent; border-bottom: none; color: var(--v-muted); font-size: 12px; }
+html.ui-void .pane.focused .pane-bar, html.ui-void .pane.driver .pane-bar, html.ui-void .pane.needs-you .pane-bar,
+html.ui-void .pane:has(.status-chip.failed) .pane-bar, html.ui-void .pane.tinted .pane-bar { background: transparent; color: var(--v-muted); }
+html.ui-void .pane.tinted .pane-bar { box-shadow: inset 2px 0 0 var(--accent); }
+html.ui-void .dot { display: none; }
+/* identity: #id muted; the focused pane inverts it (a shape change, not a colour) */
+html.ui-void .pane-id { color: var(--v-muted); font-weight: 700; background: none; padding: 0; }
+html.ui-void .pane.focused .pane-id, html.ui-void .pane.driver.focused .pane-id, html.ui-void .pane.broadcast.focused .pane-id { color: #000; background: var(--v-strong); padding: 1px 5px; border-radius: 3px; margin-left: -5px; }
+html.ui-void .pane.driver:not(.focused) .pane-id { color: var(--v-muted); background: none; padding: 0; }
+html.ui-void .pane-name { color: var(--v-strong); background: none; font-weight: 600; padding: 0; }
+html.ui-void .pane-where { color: var(--v-muted); max-width: 36%; }
+html.ui-void .pane:not(.focused):not(:hover) .pane-where { display: none; }
+html.ui-void .pane-title { color: var(--v-muted); }
+/* the driver relation in words, white; driven in grey */
+html.ui-void .driver-badge { color: var(--v-strong); background: none; padding: 0; font-weight: 600; font-size: 12px; letter-spacing: 0; }
+html.ui-void .ctl-badge { color: var(--v-muted); font-weight: 400; font-size: 12px; letter-spacing: 0; }
+html.ui-void .bcast-badge { color: var(--v-signal); font-size: 11px; letter-spacing: 0; }
+html.ui-void .mail-badge { color: var(--v-strong); background: none; box-shadow: inset 0 0 0 1px var(--v-line); border-radius: 9px; padding: 0 7px; font-size: 11px; }
+html.ui-void .was-chip { color: var(--v-text); border: 1px solid var(--v-line); border-radius: 9px; padding: 0 7px; font-size: 11px; }
+html.ui-void .was-chip:hover { color: var(--v-strong); background: var(--v-raised); }
+
+/* state: needs you = filled signal, error = outlined signal, working = grey, done = white */
+html.ui-void .status-chip { font: 600 12px var(--mono); border: none; border-radius: 11px; padding: 2px 9px; max-width: 60%; }
+html.ui-void .status-chip.needs_input { color: var(--v-on-signal); background: var(--v-signal); font-weight: 700; }
+html.ui-void .status-chip.failed { color: var(--v-signal); background: none; box-shadow: inset 0 0 0 1px var(--v-signal); font-weight: 700; }
+html.ui-void .status-chip.working { color: var(--v-muted); background: none; border: none; padding: 2px 0; }
+html.ui-void .status-chip.done { color: var(--v-strong); background: none; border: none; padding: 2px 0; }
+
+/* optional spans from the foundation: the state word stays bold, the reason is lighter */
+html.ui-void .status-chip .sc-label { font-weight: 700; }
+html.ui-void .status-chip .sc-why { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+html.ui-void .status-chip.working .sc-label { color: var(--v-muted); }
+html.ui-void .status-chip.done .sc-label { color: var(--v-strong); }
+html.ui-void .status-chip.working .sc-why, html.ui-void .status-chip.done .sc-why { color: var(--v-text); font-weight: 400; }
+
+html.ui-void .pane-bar button { color: var(--v-muted); border-radius: 4px; padding: 2px 5px; font-size: 12px; }
+html.ui-void .pane-bar button:hover, html.ui-void .pane-bar button.close:hover { color: var(--v-strong); background: var(--v-raised); }
+html.ui-void .pane.searching .search { height: 22px; background: var(--v-void); color: var(--v-strong); border: 1px solid var(--v-line); border-radius: 5px; font: 12px var(--mono); padding: 0 8px; }
+html.ui-void .pane-body { padding: 0 6px 6px 14px; }
+html.ui-void .pane-body .xterm-viewport { background: transparent !important; }
+
+/* ---------- status line: only when it has something to say ---------- */
+html.ui-void #status { height: 26px; background: var(--v-void); border-top: none; font-size: 12px; padding: 0 8px; }
+html.ui-void #status .seg { border: none; color: var(--v-muted); }
+html.ui-void #status #st-mode, html.ui-void #status .mode { background: none; color: var(--v-muted); letter-spacing: 0; }
+html.ui-void body.dev #status #st-mode, html.ui-void body.dev #status .mode { background: #ff7a1a; color: #000; }
+html.ui-void #status .tabname, html.ui-void #status #st-tab { color: var(--v-text); }
+html.ui-void #st-sum > span { border: none; padding: 0 8px; }
+html.ui-void #st-sum .s-need, html.ui-void #st-sum .s-err { color: var(--v-signal); font-weight: 700; }
+html.ui-void #st-sum .s-work { color: var(--v-muted); }
+html.ui-void #st-sum .s-done { color: var(--v-strong); }
+html.ui-void #status .bcast, html.ui-void #status #st-bcast { color: var(--v-muted); }
+html.ui-void body.broadcasting #status .bcast, html.ui-void body.broadcasting #status #st-bcast { background: var(--v-signal); color: var(--v-on-signal); }
+html.ui-void #status .fr-prog .fr-done { color: var(--v-strong); }
+html.ui-void #status .fr-prog .fr-now { color: var(--v-signal); }
+/* the toolbar counter already says what needs you: hide the line at rest, keep it for broadcast and the demo */
+html.ui-void body:not(.broadcasting) #status:not(:has(.fr-prog:not([hidden]))) { display: none; }
+
+/* ---------- overview (⌘I): a pane, not a panel ---------- */
+html.ui-void #overview { background: var(--v-pane); border: none; border-radius: 10px; margin: 0 8px 8px 0; font: 12px var(--mono); color: var(--v-text); }
+html.ui-void body.ov-overlay #overview { margin: 0; border-radius: 10px 0 0 10px; box-shadow: var(--v-ring); }
+html.ui-void #overview .ov-header { padding: 10px 16px 8px; }
+html.ui-void #overview .ov-title { color: var(--v-strong); }
+html.ui-void #overview .ov-sum, html.ui-void #overview .ov-close { color: var(--v-muted); }
+html.ui-void #overview .ov-close:hover { color: var(--v-strong); }
+html.ui-void #overview .ov-filters { gap: 2px; padding: 0 10px 8px; }
+html.ui-void #overview .ov-filters button { font: 12px var(--mono); color: var(--v-muted); background: none; border: none; border-radius: 6px; padding: 3px 8px; }
+html.ui-void #overview .ov-filters button:hover { color: var(--v-text); }
+html.ui-void #overview .ov-filters button.on { color: var(--v-strong); background: var(--v-raised); font-weight: 400; }
+html.ui-void #overview .ov-search { margin: 0 16px 8px; padding: 5px 0; background: none; border: none; border-bottom: 1px solid #222226; border-radius: 0; color: var(--v-strong); font: 12px var(--mono); }
+html.ui-void #overview .ov-search::placeholder { color: var(--v-muted); }
+html.ui-void #overview .ov-search:focus { border-bottom-color: var(--v-line); }
+html.ui-void #overview .ov-body:focus-visible { box-shadow: none; }
+html.ui-void #overview .ov-foot { border-top: none; color: var(--v-muted); padding: 8px 16px; font-size: 11px; }
+html.ui-void #overview .ov-empty { color: var(--v-muted); }
+html.ui-void #overview .ov-link, html.ui-void .ov-open-link { color: var(--v-strong); }
+html.ui-void .ov-project { padding: 12px 16px 4px; color: var(--v-strong); font-weight: 700; }
+html.ui-void .ov-project .ov-caret { color: var(--v-muted); }
+html.ui-void .ov-project .ov-need { background: none; color: var(--v-signal); font-weight: 700; padding: 0; }
+html.ui-void .ov-project .ov-err { background: none; color: var(--v-signal); box-shadow: inset 0 0 0 1px var(--v-signal); font-weight: 700; padding: 0 6px; }
+html.ui-void .ov-tab { padding: 4px 16px 2px 30px; color: var(--v-muted); }
+html.ui-void .ov-tab.current { color: var(--v-text); }
+html.ui-void .ov-row { margin: 1px 8px 1px 16px; padding: 6px 10px 7px; border: none; border-radius: 6px; background: none; }
+html.ui-void .ov-row:hover, html.ui-void .ov-row.sel { border: none; background: var(--v-raised); }
+html.ui-void .ov-row.sel { box-shadow: inset 2px 0 0 var(--v-strong); }
+html.ui-void .ov-row.current { background: var(--v-raised); box-shadow: none; }
+html.ui-void .ov-row.current::before { display: none; }
+html.ui-void .ov-row.current .ov-who::after { content: '  · here'; color: var(--v-muted); }
+html.ui-void .ov-row.current.sel { box-shadow: inset 2px 0 0 var(--v-strong); }
+html.ui-void .ov-chip { border: none; background: none; color: var(--v-muted); padding: 0; font-size: 12px; font-weight: 600; }
+html.ui-void .ov-chip.k-needs { color: var(--v-on-signal); background: var(--v-signal); border: none; padding: 0 7px; border-radius: 9px; font-weight: 700; }
+html.ui-void .ov-chip.k-error { color: var(--v-signal); background: none; border: none; box-shadow: inset 0 0 0 1px var(--v-signal); padding: 0 7px; border-radius: 9px; font-weight: 700; }
+html.ui-void .ov-chip.k-working { color: var(--v-muted); border: none; }
+html.ui-void .ov-chip.k-done { color: var(--v-strong); border: none; }
+html.ui-void .ov-who { color: var(--v-strong); }
+html.ui-void .ov-age, html.ui-void .ov-where, html.ui-void .ov-task { color: var(--v-muted); }
+html.ui-void .ov-doing { color: var(--v-text); }
+html.ui-void .ov-drive { color: var(--v-strong); }
+html.ui-void .ov-pull { color: var(--v-strong); background: var(--v-over); border: 1px solid var(--v-line); border-radius: 5px; font: 11px var(--mono); }
+html.ui-void .ov-pull:hover { background: var(--v-sel); }
+/* zoom side list: same rows, on the black between panes */
+html.ui-void .ov-head-compact { color: var(--v-muted); padding: 8px 10px 4px; letter-spacing: 0; }
+html.ui-void .zoom-side { gap: 2px; }
+html.ui-void .zoom-side .ov-row { background: var(--v-pane); }
+html.ui-void .zoom-side .ov-row:hover, html.ui-void .zoom-side .ov-row.sel { background: var(--v-raised); }
+html.ui-void .zs-head { color: var(--v-muted); letter-spacing: 0; text-transform: none; }
+html.ui-void .zs-row { background: var(--v-pane); border: none; border-radius: 8px; }
+html.ui-void .zs-row:hover { background: var(--v-raised); border: none; }
+html.ui-void .zs-row.working .zs-state { color: var(--v-muted); }
+html.ui-void .zs-row.done .zs-state { color: var(--v-strong); }
+html.ui-void .zs-row.failed .zs-state { color: var(--v-signal); box-shadow: inset 0 0 0 1px var(--v-signal); padding: 0 5px; border-radius: 8px; }
+html.ui-void .zs-row.needs_input { border: none; box-shadow: inset 0 0 0 1px var(--v-signal); }
+html.ui-void .zs-row.needs_input .zs-state { color: var(--v-on-signal); background: var(--v-signal); border-radius: 8px; }
+html.ui-void .zs-row.is-driver .zs-num { color: #000; background: var(--v-strong); }
+html.ui-void .zs-where { color: var(--v-muted); }
+
+/* ---------- palette, shortcut sheet, Open Project: the one elevated surface ---------- */
+html.ui-void :is(#launcher, #palette, #shortcuts) { background: rgba(0, 0, 0, .72); }
+html.ui-void :is(#launcher, #palette, #shortcuts) .box { background: var(--v-over); border: none; border-radius: 12px; box-shadow: var(--v-ring); }
+html.ui-void :is(#launcher, #palette) input { padding: 16px 18px; border-bottom: none; color: var(--v-strong); font: 14px var(--mono); caret-color: var(--v-strong); }
+html.ui-void :is(#launcher, #palette) input::placeholder { color: var(--v-muted); }
+html.ui-void :is(#launcher, #palette) .list { padding: 0 8px 6px; }
+html.ui-void :is(#launcher, #palette) .row { padding: 8px 12px; border-radius: 7px; font: 12.5px var(--mono); color: var(--v-text); }
+html.ui-void #launcher .row.sub { color: var(--v-muted); padding-left: 26px; }
+html.ui-void :is(#launcher, #palette) .row.sel { background: var(--v-sel); color: var(--v-strong); }
+html.ui-void #palette .row .pd { color: var(--v-muted); }
+html.ui-void #palette .row.sel .pd, html.ui-void #palette .row.sel .kc { color: var(--v-muted); border-color: transparent; }
+html.ui-void #palette .row .pc { border: none; padding: 0 7px; border-radius: 9px; font-weight: 600; }
+html.ui-void #palette .row .pc.needs_input, html.ui-void #palette .row.sel .pc.needs_input { color: var(--v-on-signal); background: var(--v-signal); }
+html.ui-void #palette .row .pc.failed, html.ui-void #palette .row.sel .pc.failed { color: var(--v-signal); background: none; box-shadow: inset 0 0 0 1px var(--v-signal); }
+html.ui-void #palette .row .pc.working, html.ui-void #palette .row.sel .pc.working { color: var(--v-muted); padding: 0; }
+html.ui-void #palette .row .pc.done, html.ui-void #palette .row.sel .pc.done { color: var(--v-strong); padding: 0; }
+html.ui-void :is(#launcher, #palette) .row.empty { color: var(--v-muted); }
+html.ui-void :is(#palette, #shortcuts) .ps { padding: 12px 12px 4px; font: 12px var(--mono); text-transform: none; letter-spacing: 0; color: var(--v-muted); }
+html.ui-void .kc { border: none; padding: 0 2px; color: var(--v-muted); font: 11px var(--mono); }
+html.ui-void :is(#launcher, #palette, #shortcuts) .hint { border-top: none; padding: 10px 20px; color: var(--v-muted); font: 12px var(--mono); }
+html.ui-void :is(#launcher, #palette, #shortcuts) .hint b { color: var(--v-text); }
+html.ui-void #shortcuts .sh-head { border-bottom: none; padding: 14px 18px 8px; }
+html.ui-void #shortcuts .sh-title { color: var(--v-strong); font: 700 13px var(--mono); }
+html.ui-void #shortcuts .sh-head input { background: var(--v-void); border: 1px solid var(--v-line); border-radius: 6px; color: var(--v-strong); font: 12.5px var(--mono); }
+html.ui-void #shortcuts .sh-head input::placeholder { color: var(--v-muted); }
+html.ui-void #shortcuts .sh-head input:focus-visible { outline: 2px solid var(--v-strong); }
+html.ui-void #shortcuts .sh-esc { color: var(--v-muted); }
+html.ui-void #shortcuts .sh-row { color: var(--v-text); font: 12.5px var(--mono); padding: 4px 18px; }
+html.ui-void #shortcuts .sh-body { overflow-x: hidden; }
+html.ui-void #shortcuts .sh-row.empty { color: var(--v-muted); }
+html.ui-void #shortcuts .ps { padding-left: 18px; }
+
+/* ---------- project switcher list ---------- */
+html.ui-void #pj-pop { background: var(--v-over); border: none; border-radius: 10px; box-shadow: var(--v-ring); font: 12px var(--mono); color: var(--v-text); padding: 6px; }
+html.ui-void #pj-pop .pj-head, html.ui-void #pj-pop .pj-hint, html.ui-void #pj-pop .pj-note { color: var(--v-muted); letter-spacing: 0; font-size: 11px; }
+html.ui-void #pj-pop .pj-row { border-radius: 6px; padding: 6px 10px; }
+html.ui-void #pj-pop .pj-row.sel, html.ui-void #pj-pop .pj-row:hover { background: var(--v-sel); }
+html.ui-void #pj-pop .pj-rname { color: var(--v-strong); }
+html.ui-void #pj-pop .pj-root, html.ui-void #pj-pop .pj-tabs, html.ui-void #pj-pop .pj-key, html.ui-void #pj-pop .pj-row.pj-action { color: var(--v-muted); }
+html.ui-void #pj-pop .pj-need { background: none; color: var(--v-signal); white-space: nowrap; }
+html.ui-void #pj-pop .pj-err { background: none; color: var(--v-signal); box-shadow: inset 0 0 0 1px var(--v-signal); }
+html.ui-void #pj-pop .pj-err:empty { box-shadow: none; }
+html.ui-void #pj-pop .pj-check { color: var(--v-strong); }
+html.ui-void #pj-pop .pj-sep { background: #26262a; }
+html.ui-void #pj-pop .pj-row.pane-drop { outline-color: var(--v-strong); }
+html.ui-void .pj-rename { background: var(--v-void); color: var(--v-strong); border: 1px solid var(--v-line); border-radius: 4px; }
+
+/* ---------- notices and the restore bar ---------- */
+html.ui-void #notice { background: var(--v-over); border: none; border-radius: 8px; box-shadow: var(--v-ring); color: var(--v-text); font: 12px var(--mono); padding: 8px 14px; }
+html.ui-void #notice.err { box-shadow: 0 0 0 1px var(--v-signal), 0 30px 80px rgba(0, 0, 0, .8); }
+html.ui-void #notice button { color: var(--v-strong); border: 1px solid var(--v-line); border-radius: 5px; }
+html.ui-void #restore-bar { background: var(--v-pane); border-bottom: none; color: var(--v-text); font: 12px var(--mono); margin: 0 8px 8px; border-radius: 8px; padding: 6px 12px; }
+html.ui-void #restore-bar button { color: var(--v-text); border: 1px solid var(--v-line); border-radius: 6px; background: none; font: 12px var(--mono); }
+html.ui-void #restore-bar button:first-of-type { color: #000; background: var(--v-strong); border-color: var(--v-strong); }
+html.ui-void #restore-bar button:hover { color: var(--v-strong); background: var(--v-raised); border-color: var(--v-line); }
+html.ui-void #restore-bar button:first-of-type:hover { color: #000; background: #ffffff; }
+
+/* ---------- file explorer: another pane-like surface ---------- */
+html.ui-void #explorer { background: var(--v-pane); border-right: none; border-radius: 10px; margin: 0 0 8px 8px; font: 12px var(--mono); }
+html.ui-void .ex-panel + .ex-panel { border-top: 1px solid #222226; }
+html.ui-void .ex-head, html.ui-void .ex-bar { border-bottom: none; }
+html.ui-void .ex-head { height: 32px; padding-left: 14px; }
+html.ui-void .ex-title { color: var(--v-muted); letter-spacing: 0; font-size: 11px; }
+html.ui-void #explorer.split .ex-panel.active .ex-title { color: var(--v-strong); }
+html.ui-void :is(.ex-head, .ex-views) button { color: var(--v-muted); border-color: transparent; border-radius: 5px; }
+html.ui-void :is(.ex-head, .ex-views) button:hover { color: var(--v-strong); border-color: transparent; background: var(--v-raised); }
+html.ui-void .ex-head button.on { color: var(--v-strong); }
+html.ui-void .ex-bar { padding-left: 14px; }
+html.ui-void .ex-path, html.ui-void .ex-panel + .ex-panel .ex-path { color: var(--v-text); }
+html.ui-void .ex-crumb:hover { background: var(--v-raised); color: var(--v-strong); }
+html.ui-void .ex-sep { color: var(--v-muted); }
+html.ui-void .ex-views { background: var(--v-void); border: none; border-radius: 6px; }
+html.ui-void .ex-views button.on { background: var(--v-raised); color: var(--v-strong); }
+html.ui-void .ex-row { color: var(--v-text); height: 22px; }
+html.ui-void .ex-row.dir { color: var(--v-strong); }
+html.ui-void .ex-row:hover { background: var(--v-raised); }
+html.ui-void .ex-row.sel { background: var(--v-raised); }
+html.ui-void .ex-tree:focus .ex-row.sel { background: var(--v-sel); color: var(--v-strong); }
+html.ui-void .ex-row.lead { box-shadow: inset 2px 0 0 var(--v-strong); }
+html.ui-void .ex-row.dir .ex-ico { border-color: var(--v-muted); }
+html.ui-void :is(.ex-row, .ex-crumb, .ex-col).drop-target { background: var(--v-sel) !important; box-shadow: inset 0 0 0 1px var(--v-strong); }
+html.ui-void .ex-tree.drop-target { background: none; box-shadow: inset 0 0 0 1px var(--v-strong); }
+html.ui-void .ex-tree:focus-visible { box-shadow: none; }
+html.ui-void .ex-rename { background: var(--v-void); color: var(--v-strong); border: 1px solid var(--v-line); border-radius: 4px; }
+html.ui-void .ex-note { color: var(--v-muted); font-style: normal; }
+html.ui-void .ex-lhead { background: var(--v-pane); border-bottom: none; color: var(--v-muted); }
+html.ui-void :is(.c-date, .c-size, .c-kind) { color: var(--v-muted); }
+html.ui-void .v-icons .ex-row.tile:hover { background: var(--v-raised); }
+html.ui-void .v-icons .ex-row.tile.sel .ex-nicon { background: var(--v-raised); }
+html.ui-void .v-icons .ex-row.tile.sel .ex-name { background: var(--v-strong); color: #000; }
+html.ui-void .v-icons .ex-row.tile.drop-target .ex-nicon { background: var(--v-sel); }
+html.ui-void .ex-col { border-right: 1px solid #1c1c1f; }
+html.ui-void .ex-col .ex-row.open, html.ui-void .ex-tree:focus .ex-col .ex-row.open:not(.sel) { background: var(--v-raised); }
+html.ui-void .pv-name { color: var(--v-strong); }
+html.ui-void :is(.pv-kind, .pv-date, .pv-hint) { color: var(--v-muted); opacity: 1; }
+html.ui-void #ex-hint { border-top: none; color: var(--v-muted); padding: 6px 14px; }
+html.ui-void #ex-hint.ok { color: var(--v-strong); }
+html.ui-void #ex-hint.err { color: var(--v-on-signal); background: var(--v-signal); border-radius: 0 0 10px 10px; }
+html.ui-void #ex-resize:hover, html.ui-void body.resizing #ex-resize { background: var(--v-line); }
+
+/* ---------- first run: welcome card, code folder, demo, coach marks, tip bar (mono throughout) ---------- */
+html.ui-void .fr-overlay { background: rgba(0, 0, 0, .72); font-family: var(--mono); }
+html.ui-void .fr-card { background: var(--v-over); border: none; border-radius: 12px; box-shadow: var(--v-ring); color: var(--v-text); font: 12.5px/1.6 var(--mono); padding: 26px 28px 18px; }
+html.ui-void .fr-card h2 { font: 700 18px/1.35 var(--mono); color: var(--v-strong); letter-spacing: -.01em; }
+html.ui-void .fr-code h2 { font-size: 16px; }
+html.ui-void .fr-hello { color: var(--v-muted); font: 500 11px var(--mono); letter-spacing: .5px; }
+html.ui-void .fr-card code { background: var(--v-void); color: var(--v-strong); font: 12px var(--mono); }
+html.ui-void :is(.fr-card, .fr-coach, #fr-tip) kbd { background: none; border: 1px solid var(--v-line); border-bottom-width: 1px; border-radius: 4px; color: var(--v-text); font: 11px var(--mono); }
+html.ui-void .fr-opt { background: none; border: 1px solid transparent; border-radius: 8px; color: var(--v-text); font: 12.5px/1.55 var(--mono); }
+html.ui-void .fr-opt:hover { background: var(--v-raised); border-color: transparent; }
+html.ui-void .fr-opt.fr-cur, html.ui-void .fr-opt:focus, html.ui-void .fr-opt:focus-visible { background: var(--v-sel); border-color: transparent; box-shadow: inset 2px 0 0 var(--v-strong); }
+html.ui-void .fr-ic { border: 1px solid var(--v-line); color: var(--v-strong); font: 13px var(--mono); border-radius: 7px; }
+html.ui-void .fr-opt.fr-cur .fr-ic { background: var(--v-strong); color: #000; border-color: var(--v-strong); }
+html.ui-void .fr-tx b { color: var(--v-strong); font: 700 13px var(--mono); }
+html.ui-void .fr-meta, html.ui-void .fr-foot, html.ui-void .fr-ft, html.ui-void .fr-lab, html.ui-void .fr-no { color: var(--v-muted); }
+html.ui-void .fr-pill { background: none; color: var(--v-muted); box-shadow: inset 0 0 0 1px var(--v-line); font: 11px var(--mono); }
+html.ui-void .fr-det { background: var(--v-void); border: none; border-radius: 7px; font: 12px/1.6 var(--mono); }
+html.ui-void .fr-ok { color: var(--v-strong); }
+html.ui-void .fr-warn { color: var(--v-signal); }
+html.ui-void .fr-pbtn { color: #000; background: var(--v-strong); border: 1px solid var(--v-strong); border-radius: 6px; font: 700 12.5px var(--mono); }
+html.ui-void .fr-pbtn:hover { background: #ffffff; }
+html.ui-void .fr-sbtn { color: var(--v-text); background: none; border: 1px solid var(--v-line); border-radius: 6px; font: 12.5px var(--mono); }
+html.ui-void .fr-sbtn:hover { color: var(--v-strong); border-color: var(--v-muted); }
+html.ui-void .fr-link, html.ui-void #fr-tip .fr-t { color: var(--v-strong); font-family: var(--mono); }
+html.ui-void .fr-code { border: none; }
+html.ui-void .fr-it { color: var(--v-text); font: 12.5px var(--mono); border-radius: 6px; }
+html.ui-void .fr-it.sel, html.ui-void .fr-it[role="radio"]:focus-visible { background: var(--v-sel); color: var(--v-strong); }
+html.ui-void .fr-it .fr-rad { border-color: var(--v-line); }
+html.ui-void .fr-it.sel .fr-rad { border-color: var(--v-strong); background: radial-gradient(var(--v-strong) 0 3px, transparent 4px); }
+html.ui-void .fr-it .fr-ct { color: var(--v-muted); font-family: var(--mono); font-size: 11.5px; }
+html.ui-void .fr-it.sel .fr-ct, html.ui-void .fr-it:focus-visible .fr-ct { color: var(--v-muted); }
+html.ui-void .fr-it.fr-off { color: var(--v-muted); }
+html.ui-void .fr-code .fr-ft { border-top: none; }
+html.ui-void .fr-steps .fr-no { border-color: var(--v-line); color: var(--v-text); }
+html.ui-void .fr-ch { background: none; color: var(--v-text); border: 1px solid var(--v-line); font: 12px var(--mono); }
+html.ui-void .fr-ch.on { background: var(--v-strong); color: #000; border-color: var(--v-strong); }
+html.ui-void .fr-warn-box { background: none; border: 1px solid var(--v-signal); }
+html.ui-void .fr-warn-box > span:first-child { color: var(--v-signal); }
+html.ui-void .fr-warn-box b { color: var(--v-strong); }
+html.ui-void .fr-coach { background: var(--v-over); border: none; border-radius: 10px; box-shadow: var(--v-ring); color: var(--v-text); font: 12.5px/1.55 var(--mono); }
+html.ui-void .fr-coach b { color: var(--v-strong); }
+html.ui-void .fr-coach .fr-ct, html.ui-void .fr-coach .fr-x { color: var(--v-muted); }
+html.ui-void .fr-coach::before { background: var(--v-over); border-color: var(--v-line); }
+html.ui-void .fr-ring { border: 1px solid var(--v-strong); border-radius: 10px; box-shadow: 0 0 0 4px rgba(244, 244, 245, .12); }
+html.ui-void #fr-tip { background: var(--v-void); border-top: none; color: var(--v-text); font: 12px var(--mono); }
+html.ui-void #fr-tip button { color: var(--v-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  html.ui-void .pane, html.ui-void .ov-row, html.ui-void #pj-chip .pj-dot { transition: none; animation: none; }
+}
+
+/* status strip (renderer.js): same black as the toolbar, the signal orange for need you (dark ink), outline + ✗ for failed */
+html.ui-void #pj-strip { --strip-bg: var(--v-void); --strip-ink: var(--v-on-signal); height: 24px; border-bottom: none; padding: 0 12px; font: 500 11px var(--mono); }
+html.ui-void #pj-strip button { border-radius: 6px; }
+html.ui-void #pj-strip button:hover { background: var(--v-raised); border-color: transparent; }
+html.ui-void #pj-strip .pj-sc.current { background: var(--v-raised); }

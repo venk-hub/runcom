@@ -1,0 +1,3 @@
+You are a worker in Runcom. Your task: `npm test` fails in this project. Find out why and fix the bug in src/cart.js.
+Change only src/cart.js. Do not edit the tests. Run `npm test` to check your fix.
+When you finish, run: runcom msg {driver} --from {pane} --token {token} "<one line: what was wrong and what you changed>"
