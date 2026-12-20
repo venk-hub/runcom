@@ -46,9 +46,8 @@ to the next one that does.
 - **Not tied to one vendor.** The `runcom` command types into and reads from ordinary terminal panes, so a
   worker can be any agent or program that runs in a terminal. The driver must be able to reach Runcom's control
   socket: Claude Code can; Codex's sandbox blocks it by default, so Codex works as a worker, not as the driver.
-- **Free and open source** (Apache-2.0). Runs locally on your Mac (macOS only). No account, no sign-in, and no
-  telemetry: the app makes no network requests of its own. (The welcome card runs your installed agents'
-  `--version` locally to see which ones you have; the agents you run in panes talk to their own services.)
+- **Free and open source** (Apache-2.0). Runs locally on your Mac (macOS only). No account and no sign-in.
+  The agents you run in panes talk to their own services; [PRIVACY.md](PRIVACY.md) says what Runcom itself does.
 
 > **Good to know.** Runcom is new and maintained by one person. AI agents you run can act as you: read [LEGAL.md](LEGAL.md) and [PRIVACY.md](PRIVACY.md) before you let one drive your terminals. Runcom was first published as GridTerm (versions 1.0 to 1.2) and is not affiliated with gridterm.com or its owner; coming from GridTerm, see [Upgrading from GridTerm](#upgrading-from-gridterm).
 
