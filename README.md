@@ -561,7 +561,7 @@ npm run dmg             # DMGs in dist/ plus dist/SHA256SUMS; the Intel DMG is n
 npm run icon            # re-renders assets/icon.svg into icon.png and icon.icns
 ```
 
-The version number lives only in `package.json` (currently 1.3.0); the build and the DMG script read it from
+The version number lives only in `package.json`; the build and the DMG script read it from
 there. Packaging (`scripts/build.js`) ships only the files the app needs and then checks the bundle: contents,
 architecture and version (`npm run check-bundle -- <path to Runcom.app> <arm64|x64>` runs that check on its
 own). Builds are unsigned unless Apple signing credentials are set in the environment (`APPLE_SIGNING_IDENTITY`
