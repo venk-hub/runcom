@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/venk-hub/runcom/releases/latest/download/Runcom-1.3.0-arm64.dmg"><img alt="Download Runcom for macOS (Apple silicon, .dmg)" src="https://img.shields.io/badge/Download%20for%20macOS-Runcom%201.3.0%20.dmg-ff8a1f?style=for-the-badge&logo=apple&logoColor=white" height="44"></a>
+  <a href="https://github.com/venk-hub/runcom/releases/latest/download/Runcom-1.3.1-arm64.dmg"><img alt="Download Runcom for macOS (Apple silicon, .dmg)" src="https://img.shields.io/badge/Download%20for%20macOS-Runcom%201.3.1%20.dmg-ff8a1f?style=for-the-badge&logo=apple&logoColor=white" height="44"></a>
 </p>
 
 <p align="center">
