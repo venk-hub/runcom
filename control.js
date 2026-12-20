@@ -489,9 +489,13 @@ function start(ctx) {
         const c = convCache.get(ag.pid);
         if (c && now - c.at < 8000 && c.conv.how && c.conv.how !== 'guess') conv = c.conv;
         else {
-          const others = [...agents].filter(([id, o]) => id !== x.id && o.agent === ag.agent && (byId.get(id).cwd || '') === (x.cwd || '')).map(([, o]) => ({ start: o.start }));
-          const files = ag.agent === 'claude' ? jr.claudeFiles(jhome, x.cwd || '') : jr.codexFiles(jhome, x.cwd || '', ag.start, now);
-          conv = jr.pickConversation(ag.agent, { start: ag.start, args: ag.args }, others, files);
+          const liveConv = ag.agent === 'claude' ? jr.claudeLive(jhome, ag.pid, ag.start) : null; // the agent's own record: exact
+          if (liveConv) conv = liveConv;
+          else {
+            const others = [...agents].filter(([id, o]) => id !== x.id && o.agent === ag.agent && (byId.get(id).cwd || '') === (x.cwd || '')).map(([, o]) => ({ start: o.start }));
+            const files = ag.agent === 'claude' ? jr.claudeFiles(jhome, x.cwd || '') : jr.codexFiles(jhome, x.cwd || '', ag.start, now);
+            conv = jr.pickConversation(ag.agent, { start: ag.start, args: ag.args }, others, files);
+          }
           convCache.set(ag.pid, { at: now, conv });
         }
       }

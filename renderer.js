@@ -4804,6 +4804,7 @@ function setResume(pane, rec) {
 }
 // How sure the journal is which conversation this is.
 function resumeHow(r) {
+  if (r.how === 'live') return 'Conversation: exact, from the record Claude Code keeps for the running agent.';
   if (r.how === 'cmdline') return 'Conversation: the id was on the command line the agent was started with.';
   if (r.how === 'matched') return 'Conversation: matched by the session file it created in this folder after it started.';
   if (r.how === 'guess') return 'Conversation: a GUESS (the latest in this folder); it resumes "the latest conversation here".';

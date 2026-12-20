@@ -2,6 +2,13 @@
 
 All notable changes to Runcom. Newest first. The version number lives in `package.json` only.
 
+## [1.3.1] - 2026-12-20
+
+### Fixed
+
+- **Resuming an agent picks up its own conversation.** After a restart, the resume bar and the chip on a tile now type `claude --resume <id>` with the exact conversation the agent was in. Runcom reads it from the record Claude Code keeps for each running agent, where before it worked it out from file times. An agent started with a bare `claude --resume` or `claude --continue`, or one of several agents in the same folder, was recorded as a guess and offered `claude --continue`, which resumes the latest conversation in the folder, whoever's it is. The resume list says "exact" for these. The first restart after upgrading still uses what 1.3.0 recorded; from then on it is exact. Codex is matched as before.
+- NOTICE no longer points at the earlier repository, which is not public any more.
+
 ## [1.3.0] - 2026-12-20
 
 <!-- rename-entry -->

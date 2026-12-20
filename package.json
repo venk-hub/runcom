@@ -1,6 +1,6 @@
 {
   "name": "runcom",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "A terminal for macOS that runs many shells side by side in a grid, built for working with several AI coding agents at once.",
   "main": "main.js",
   "scripts": {
@@ -13,7 +13,7 @@
     "package:all": "node scripts/build.js --arch all",
     "check-bundle": "node scripts/check-bundle.js",
     "selftest:ci": "node scripts/selftest.js",
-    "test": "node scripts/test-control.js && node scripts/test-init.js && node scripts/test-agents.js && node scripts/test-legal.js && node --test scripts/test-ux.js scripts/test-consent-text.js scripts/test-welcome-notice.js scripts/test-tour.js scripts/test-newtab.js scripts/test-cmdname.js scripts/test-narrow.js",
+    "test": "node scripts/test-control.js && node scripts/test-init.js && node scripts/test-agents.js && node --test scripts/test-resume-exact.js && node scripts/test-legal.js && node --test scripts/test-ux.js scripts/test-consent-text.js scripts/test-welcome-notice.js scripts/test-tour.js scripts/test-newtab.js scripts/test-cmdname.js scripts/test-narrow.js",
     "test:contract": "node scripts/test-contract.js",
     "test:hidden": "node scripts/test-hidden.js",
     "test:instance": "node scripts/test-instance.js",

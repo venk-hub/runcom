@@ -113,7 +113,22 @@ function codexFiles(home, cwd, since, now) {
   }
   return out;
 }
+// Claude Code writes down, for every running process, the conversation it is in: ~/.claude/sessions/<pid>.json
+// ({ pid, sessionId, procStart, ... }). That is the agent's own word, so it beats every way of working it out from file
+// times: it stays right when the agent was started with a bare "claude --resume" or "--continue", when it switched
+// conversation inside the program, and when many agents share one folder. The record must be this very process: same pid
+// and, where both are known, the same start time (a pid can be reused after the process has gone).
+function claudeLive(home, pid, start) {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  let d;
+  try { d = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'sessions', `${pid}.json`), 'utf8')); } catch { return null; }
+  if (!d || d.pid !== pid || typeof d.sessionId !== 'string' || !UUID.test(d.sessionId)) return null;
+  const began = parseLstart(d.procStart);
+  if (start && began && Math.abs(began - start) > 5000) return null;
+  return { id: d.sessionId.toLowerCase(), how: 'live' };
+}
 // Decide which conversation a running agent is in.
+//   live:    Claude Code's own record for this process (claudeLive above): exact.
 //   exact:   its id is on its own command line ("claude --resume <id>", "codex resume <id>") and no newer conversation
 //            file was started by this process: reliable.
 //   matched: a session file in the pane's folder was created after the process started; if other agents of the same kind
@@ -246,6 +261,6 @@ function previousOf(doc) {
 
 module.exports = {
   OWN_NAMES,
-  UUID, JID, AGENTS, detectAgent, cmdlineConversation, claudeDir, claudeFiles, codexFiles, codexCwd, pickConversation, resumeCommand, parseLstart,
+  UUID, JID, AGENTS, detectAgent, cmdlineConversation, claudeDir, claudeFiles, claudeLive, codexFiles, codexCwd, pickConversation, resumeCommand, parseLstart,
   redact, cleanTitle, hashToken, cleanMsg, cleanReport, paneEntry, resumeOf, sameJson, writeFileAtomic, readDoc, previousOf,
 };
