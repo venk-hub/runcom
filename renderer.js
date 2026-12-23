@@ -4669,7 +4669,8 @@ function demoStatusHook(p) {
   // A question before the request is sent is a start-up question (trust this folder), not step 3: step 0 handles it.
   const startUp = p === demo.driver && !demo.enterAt && !demo.seen.size;
   if (st.cls === 'working' && p !== demo.driver) demoEvent(2, p);
-  if (st.cls === 'needs_input' && !startUp) demoEvent(3, p);
+  // The stand-in reports its questions; a guess from the screen while its command is still starting is not one.
+  if (st.cls === 'needs_input' && !startUp && (demo.agent !== FR_STANDIN || p.proto)) demoEvent(3, p);
   if (st.cls === 'done' && p === demo.driver && !startUp) demoEvent(4, p);
   if (st.cls === 'failed' && p === demo.driver && !demo.seen.has(1) && demo.coachStep !== 'failed' && !demo.ended) demoCoach('failed');
   demoCoachRefresh();
