@@ -53,6 +53,10 @@ h1,h2,h3{font-family:var(--mono);line-height:1.2;letter-spacing:-.03em;margin:0}
 .cta{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;align-items:center;margin:1.4rem 0 0}
 .btn{display:inline-block;background:var(--accent);color:var(--ink);font:700 .95rem var(--mono);padding:.85rem 1.4rem;border-radius:10px;text-decoration:none;border:2px solid var(--accent)}
 .btn:hover{background:#ffa04a;border-color:#ffa04a}
+.cta{align-items:flex-start}
+@media (min-width:760px){.cta>small{margin-top:1rem}}
+.prev{margin:.5rem 0 0;font-size:.8125rem;color:var(--muted)}
+.prev a{color:inherit}
 .cta small{color:var(--muted);font-size:.8125rem}
 pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 .85rem/1.65 var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:1rem 1.1rem;overflow-x:auto;color:var(--text)}
 pre .c{color:var(--muted)} pre .p{color:var(--accent);user-select:none}
@@ -155,15 +159,18 @@ footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
         <p class="lede">A free, open-source terminal for macOS. One coding agent leads: it opens helpers in side-by-side tiles, briefs them and collects their reports, while you see every agent at once.</p>
         <p class="lede2">New, by one maintainer, for Macs with Apple silicon.</p>
         <div class="cta">
-          <a class="btn" href="https://github.com/venk-hub/runcom/releases/latest/download/Runcom-1.3.1-arm64.dmg" download>Download for macOS <span aria-hidden="true">↓</span> <span style="font-weight:400;color:inherit">(.dmg)</span></a>
-          <small>Free · Apache-2.0 · Apple silicon</small>
+          <div>
+            <a class="btn" href="https://github.com/venk-hub/runcom/releases/latest/download/Runcom-1.4.0-arm64.dmg" download>Download 1.4.0 for macOS <span aria-hidden="true">↓</span></a>
+            <p class="prev"><a href="https://github.com/venk-hub/runcom/releases/download/v1.3.1/Runcom-1.3.1-arm64.dmg">Previous version: 1.3.1</a></p>
+          </div>
+          <small>Free · Apache-2.0 · Apple silicon · .dmg</small>
         </div>
       </div>
       <div class="install">
         <pre tabindex="0" aria-label="Install and first run, three commands"><span class="p">$ </span>shasum -a 256 -c SHA256SUMS
 <span class="p">$ </span>open -a Runcom
 <span class="p">$ </span>cd ~/your-project &amp;&amp; runcom init</pre>
-        <p>Check the download, drag Runcom to Applications and open it, then set up a project. <a href="https://github.com/venk-hub/runcom#install">Full steps</a></p>
+        <p>Download <a href="https://github.com/venk-hub/runcom/releases/latest/download/SHA256SUMS">SHA256SUMS</a> too. Check the download, drag Runcom to Applications and open it, then set up a project. <a href="https://github.com/venk-hub/runcom#install">Full steps</a></p>
       </div>
     </div>
     <figure class="shot">
@@ -171,10 +178,27 @@ footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
         <source media="(max-width:759px)" srcset="assets/panel.jpg" width="766" height="1200">
         <img src="assets/product.jpg" width="2360" height="1280" alt="Runcom in the Void look: four tiles in a grid. The lead tile runs claude; the tile named tests shows a failed test; the tile named docs asks 'Allow edit docs/cart.md?' with a needs you badge; the tile named review is marked done. The toolbar counts '2 waiting (1 failed)'. On narrow screens only the Overview list from this window is shown.">
       </picture></a>
-      <figcaption>A staged demo: the tiles run a scripted stand-in, not a real agent session. Each tile's title bar says working, done, failed or needs you, and the pill at the top right is the count. On a phone this is a crop of the Overview list; tap it for the full window.</figcaption>
+      <figcaption>A staged demo: the tiles run a scripted stand-in, not a real agent session. Each tile's title bar says working, done, error or needs you, and the pill at the top right is the count. On a phone this is a crop of the Overview list; tap it for the full window.</figcaption>
     </figure>
   </div>
 </div>
+
+<section id="new" aria-labelledby="h-new">
+  <div class="wrap">
+    <div class="shead"><div><h2 id="h-new">New in 1.4</h2>
+      <p class="lead">The full list is in the <a href="https://github.com/venk-hub/runcom/blob/main/CHANGELOG.md">changelog</a>.</p></div>
+      <ul class="plain">
+        <li><strong>Decide (<code>⌘⇧J</code>):</strong> one card to answer the agents that are waiting, one at a time.</li>
+        <li><strong>Stopped early?</strong> marks an agent that was asked for a report and went quiet without sending one.</li>
+        <li><strong>Before and after:</strong> see how images and HTML pages in your project changed during a task. Runcom keeps local copies to compare against.</li>
+        <li><strong>A file viewer:</strong> read files in the window and, in a git project, see what changed. It does not edit them.</li>
+        <li><strong>Set up for agents:</strong> one button sets up a project folder. You can see what it will add first, and undo it until you quit Runcom.</li>
+        <li><strong>Team wall (<code>⌘⇧O</code>):</strong> every tile of the project as a large card with its state.</li>
+        <li><strong>Resume all:</strong> resumes the exact conversation where Runcom knows it; a guess is typed, not run.</li>
+        <li><strong>A leak fixed:</strong> closing a tile now frees its terminal. 1.3.1 held one for every tile opened until you quit.</li>
+      </ul></div>
+  </div>
+</section>
 
 <section id="how" aria-labelledby="h-how">
   <div class="wrap">
@@ -183,7 +207,7 @@ footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
     <ol class="steps">
       <li>
         <h3>Set up once</h3>
-        <p>Open your project (<code>⌘P</code>) and run <code>runcom init</code>. It adds a short working agreement to <code>AGENTS.md</code> and <code>CLAUDE.md</code> and touches nothing else. <code>--remove</code> takes it out again.</p>
+        <p>Open your project (<code>⌘P</code>) and run <code>runcom init</code>. It adds a short working agreement to <code>AGENTS.md</code> and <code>CLAUDE.md</code>, leaving your own text alone, and creates <code>RUNCOM.md</code> for shared notes if there is none. <code>--remove</code> takes the section out and keeps any notes.</p>
       </li>
       <li>
         <h3>Ask in plain words</h3>
@@ -191,7 +215,7 @@ footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
       </li>
       <li>
         <h3>Stay the reviewer</h3>
-        <p>One count, <code>● N need you</code>, covers every tab and project. <code>⌘J</code> jumps to the next tile waiting for you.</p>
+        <p>One count, <code>● N waiting</code>, covers every tab and project. <code>⌘J</code> jumps to the next tile waiting for you.</p>
       </li>
     </ol>
     <div class="split">
@@ -208,8 +232,8 @@ footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
         <h3 style="font-size:1.1rem;margin-bottom:.8rem">And you can read it all</h3>
         <ul class="plain">
           <li><strong>Overview (<code>⌘I</code>):</strong> every tile in every tab and project, its state and what it was last asked.</li>
-          <li><strong>Projects, tabs, tiles:</strong> work in other projects keeps running, and <code>● 2 elsewhere</code> tells you when one needs you.</li>
-          <li><strong>A journal:</strong> after a crash or restart, <em>Resume all</em> shows where each agent was and types its resume command for you to run with ↵.</li>
+          <li><strong>Projects, tabs, tiles:</strong> work in other projects keeps running, and <code>● 2 waiting elsewhere</code> tells you when some are waiting for you.</li>
+          <li><strong>A journal:</strong> after a crash or restart, <em>Resume all</em> shows where each agent was and runs its resume command where the conversation is known exactly. A guess is typed for you to check and run with ↵.</li>
         </ul>
       </div>
     </div>
@@ -223,22 +247,23 @@ footer p{margin:0 0 .9rem;max-width:66ch;font-weight:400}
 <section id="control" aria-labelledby="h-control">
   <div class="wrap">
     <div class="shead"><h2 id="h-control">What you stay in control of</h2>
-    <p>Before an agent reads or controls a tile it did not open itself, Runcom asks you. This is the question as written in the app, shown here as HTML.</p></div>
+    <p>Before an agent reads or controls a tile it did not open itself, Runcom asks you, unless you have switched those questions off yourself. This is the question as written in the app, shown here as HTML.</p></div>
     <div class="split">
       <div>
-        <div class="sheet" role="img" aria-label="The control question. Let Claude #1 take control of #2 tests and #3 docs? Buttons: Let it take control, and Not now, which is the default.">
+        <div class="sheet" role="img" aria-label="The control question. Let Claude #1 take control of #2 tests and #3 docs? Buttons: Let it take control, Not now, which is the default, and Don’t ask again in this project.">
           <p class="q" aria-hidden="true">Let Claude #1 take control of #2 “tests” and #3 “docs”?</p>
           <p aria-hidden="true">Claude #1 wants to type into #2 “tests” and #3 “docs”, read what they show, run commands there, and rename, move or close them, as if you were doing it yourself. This lasts until you quit Runcom. Claude #1 also gets what they have: their messages, the tiles they opened, and anything they are allowed to control.</p>
           <p aria-hidden="true">Only say yes if you asked Claude #1 to use other tiles as helpers.</p>
           <p class="meta" aria-hidden="true">Asked about: #2 “tests” (zsh in ~/proj); #3 “docs” (zsh in ~/proj).<br>Asking: Claude #1 (claude in ~/proj).</p>
+          <p aria-hidden="true">“Don’t ask again in this project” means any program in any tile of “proj” can read and type into the other tiles there, with no question, until you switch it off or close the project.</p>
           <div class="chk" aria-hidden="true"><span class="box"></span><span>Also let it take control of the other tiles in this tab</span></div>
-          <div class="btns" aria-hidden="true"><span class="b">Let it take control</span><span class="b def">Not now</span></div>
+          <div class="btns" aria-hidden="true"><span class="b">Let it take control</span><span class="b def">Not now</span><span class="b">Don’t ask again in this project</span></div>
         </div>
         <p class="note">“Not now” is the default: Return and Esc refuse. These questions cover how agents drive tiles through Runcom; they do not limit what an agent does with its own tools.</p>
       </div>
       <ul class="plain">
         <li><strong>Reading and controlling are separate questions,</strong> and the sheet names the tiles and what runs in them.</li>
-        <li><strong>Your answer lasts until you quit Runcom.</strong> Say no and the same request can't ask again for a minute.</li>
+        <li><strong>Your answer lasts until you quit Runcom,</strong> unless you choose “Don’t ask again in this project”. Say no and the same request can't ask again for a minute.</li>
         <li><strong>You see who is driving:</strong> a driving tile lists what it controls, a driven tile shows <code>⌁ driven by #1</code>.</li>
         <li><strong>Reports show where they came from:</strong> each message in <code>runcom inbox</code> is (verified) or (UNVERIFIED).</li>
       </ul>
