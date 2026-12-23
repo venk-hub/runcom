@@ -31,9 +31,10 @@ test('runcom new --tab: the 16-tile limit is reported, a named tab is reused, mo
     out.small = await cli('new --tab other --count 3');
     out.smallAgain = await cli('new --tab other --count 2');
     out.otherAfter = tabsNamed('other').map((t) => t.panes.length);
+    const tabsBefore = tabs.length;
     out.bare = await cli('new --tab --count 1');
     out.bare2 = await cli('new --tab --count 1');
-    out.bareTabs = tabs.filter((t) => /^grid \\d+$/.test(t.name)).length;
+    out.bareTabs = tabs.length - tabsBefore;   // counted, not named: an unnamed tab later takes its project's name
     // move --new-tab with a name that is in use
     out.mv = await cli('move ' + (tabsNamed('other')[0].panes[0].id) + ' --new-tab other');
     out.otherAfterMove = tabsNamed('other').map((t) => t.panes.length);
