@@ -29,6 +29,8 @@ test('the tour: Enter, ⌘J, ⌘↵ and ⌘P each do what the coach card says, w
     out.entered = await waitFor(() => demo.enterAt);
     // Step 3: the coach says "Press ⌘J". A shortcut typed with the coach in focus must not be swallowed by it, and ⌘J must go there.
     out.asked = await waitFor(() => demo.seen.has(3));
+    // The step begins before the helper has put its question up (seconds apart on a slow machine): wait for the question.
+    await waitFor(() => waitingPanes().some((p) => p.id === demo.anchorPane[3]?.id) && coachText().includes('⌘J'), 30000);
     await sleep(600);
     out.step3 = coachText();
     out.waiting = waitingPanes().map((p) => p.id);
