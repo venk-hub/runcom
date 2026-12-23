@@ -1198,7 +1198,8 @@ describe('Long text · arrives whole, or send says it did not', { concurrency: t
     const got = pane.received(), dropped = pane.dropped();
     h.close();
     assert.equal(r.code, 0, `${r.stdout}${r.stderr}`);
-    assert.ok(waited >= 4500, `send did not wait for raw mode (${waited} ms)`);
+    // The probe's 5 s began before t0 (longer before on a slow machine). Not waiting takes well under this, and drops bytes.
+    assert.ok(waited >= 2500, `send did not wait for raw mode (${waited} ms)`);
     assert.equal(dropped, 0);
     assert.equal(got, wire(text));
   });
