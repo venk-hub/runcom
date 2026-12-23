@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "selftest": "electron . --selftest",
-    "postinstall": "node scripts/patch-node-pty.js && electron-rebuild -f -w node-pty && chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper",
+    "postinstall": "node node_modules/electron/install.js && node scripts/patch-node-pty.js && electron-rebuild -f -w node-pty && chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper",
     "icon": "electron scripts/render-icon.js",
     "package": "node scripts/build.js --arch arm64",
     "package:x64": "node scripts/build.js --arch x64",
