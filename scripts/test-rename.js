@@ -15,6 +15,7 @@
 // The profile folder is under /tmp, not os.tmpdir(): a Unix socket path may not exceed 104 bytes, and
 // "<home>/Library/Application Support/GridTerm/control-<pid>.sock" under os.tmpdir() does.
 'use strict';
+require('./temp-clean');
 // RENAME_TEST_NAME=Runcom RENAME_TEST_CLI=runcom node scripts/test-rename.js  runs the same checks with the real names: this file
 // is compiled again with the throwaway names (and the wordmark and upper-case forms that go with them) replaced, so no check needs a
 // hand-edited copy. Without the variables the throwaway names are used.
@@ -40,7 +41,7 @@ const KEEP = process.argv.includes('--keep');
 const SKIP_PACKAGE = process.argv.includes('--skip-package');
 const NAME = 'Zzyx', CLI = 'zzyx';
 const HISTORY = `${NAME} was first published as GridTerm (versions 1.0 to 1.2). It is not affiliated with gridterm.com or its owner.`;
-const electron = require(path.join(SRC, 'node_modules', 'electron'));
+const electron = require('./hidden-electron');
 
 const big = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'gt-rename-')); // copies, build output
 const short = fs.mkdtempSync('/tmp/gtr-'); // homes (short paths: see above)

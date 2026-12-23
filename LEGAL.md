@@ -1,6 +1,6 @@
 # Legal information for Runcom
 
-*Version 1. Last updated: 20 December 2026. Not reviewed by a lawyer.* This page is shown in the app (Help > Legal) and in the repository as `LEGAL.md`. The licence below is the legal text. Everything else is plain-language explanation. **If the explanation and the licence differ, the licence decides.**
+*Version 1. Last updated: 23 December 2026. Not reviewed by a lawyer.* This page is shown in the app (Help > Legal) and in the repository as `LEGAL.md`. The licence below is the legal text. Everything else is plain-language explanation. **If the explanation and the licence differ, the licence decides.**
 
 ## 1. The licence
 
@@ -226,7 +226,9 @@ Runcom is a terminal. It lets programs that you start, called **agents**, type i
 
 - **Agents are third-party software that you choose to run.** Claude Code and Codex are examples. Runcom does not make them, control them or check what they do.
 - **An agent can run any command your account can run.** That includes deleting files, changing code, sending data over the network, using your logged-in sessions (ssh, cloud tools, git), and spending money on services you pay for.
+- **Runcom can write files that agents read.** When you set up a folder or keep a note, it writes `RUNCOM.md`, `CLAUDE.md` or `AGENTS.md` there. Read what is in them: agents act on it.
 - **Runcom's permission prompts reduce this risk. They do not remove it.** They cover how agents drive panes through Runcom. They do not limit what an agent can do through its own tools, and a program that runs as you can act outside Runcom.
+- **You can switch the prompts off.** "Agents may use any tile in this project without asking" (or "Never ask", for every project) lets any program in a tile there read and type into the other tiles, with no question, until you switch it off (for a project: or close it). It is off unless you switch it on.
 - **You are responsible for** what you allow, for reviewing what agents produce before you rely on it, for your accounts with the agent vendors, for their terms and prices, and for what it costs.
 - **Do not use Runcom where a mistake could cause injury, loss of data you cannot recover, or a breach of your obligations** (for example to an employer, a client, a regulator, or a licence). Keep backups. Use agents on code and systems where you can undo a mistake.
 - **Text can trick an agent.** Output in one pane can persuade an agent in another pane to do something harmful (prompt injection). Runcom cannot fully prevent this.

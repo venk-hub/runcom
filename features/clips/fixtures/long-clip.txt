@@ -1,0 +1,5 @@
+LONG-CLIP-BEGIN: The complete note starts here and must survive every preview and send step.
+This clip describes a pricing review for a small team. At eighteen seats, the entry tier covers the expected support load. The calculation assumes monthly expansion of twelve percent and should be checked against the later usage forecast.
+The middle has enough words to wrap more than twice inside the narrow Clips shelf and the send dialog. Keep every sentence, punctuation mark, and line break when preparing the labelled draft for another helper.
+Do not trim or replace this paragraph with the short preview. The destination must receive this full note, with the original source attached and visible.
+LONG-CLIP-END: complete text preserved.

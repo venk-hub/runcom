@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* "Saved teams" (module "playbooks"). Only the appearances' own variables are used. */
+.ft-mod-playbooks.ft-overlay > .ft-body { width: min(650px, 92vw); max-height: 76vh; padding: 0; scroll-padding: 60px 0 130px; border-color: var(--edge); border-radius: 10px; font-size: 13px; }
+.ft-mod-playbooks .pb-head, .ft-mod-playbooks .pb-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; position: sticky; background: var(--bg1); z-index: 1; }
+.ft-mod-playbooks .pb-head { top: 0; border-bottom: 1px solid var(--line2); }
+.ft-mod-playbooks .pb-foot { bottom: 0; border-top: 1px solid var(--line2); flex-direction: column; align-items: stretch; gap: 8px; }
+.ft-mod-playbooks .pb-bar { display: flex; align-items: center; gap: 10px; }
+.ft-mod-playbooks .pb-dock { display: flex; flex-direction: column; gap: 6px; }
+.ft-mod-playbooks .pb-dock:empty { display: none; }
+.ft-mod-playbooks .pb-title { font-size: 15px; margin: 0; color: var(--strong); }
+.ft-mod-playbooks h3 { font-size: 13px; margin: 0; color: var(--strong); }
+.ft-mod-playbooks .pb-where { margin-left: auto; color: var(--fg); overflow-wrap: anywhere; }
+.ft-mod-playbooks .pb-hint { margin-right: auto; color: var(--fg); font-size: 11px; }
+.ft-mod-playbooks .pb-main { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px; }
+.ft-mod-playbooks .pb-list { display: flex; flex-direction: column; gap: 6px; }
+.ft-mod-playbooks .pb-row, .ft-mod-playbooks .pb-job { background: var(--bg2); border: 1px solid var(--edge); border-radius: 6px; padding: 8px 10px; scroll-margin: 60px; }
+.ft-mod-playbooks .pb-row { display: flex; align-items: center; gap: 6px; }
+.ft-mod-playbooks .pb-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--fg); }
+.ft-mod-playbooks .pb-job { display: flex; flex-direction: column; gap: 6px; }
+.ft-mod-playbooks .pb-out { border-style: dashed; }
+.ft-mod-playbooks .pb-jobtop, .ft-mod-playbooks .pb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ft-mod-playbooks .pb-actions { justify-content: flex-end; }
+.ft-mod-playbooks .pb-role { color: var(--strong); font-weight: 700; overflow-wrap: anywhere; }
+.ft-mod-playbooks .pb-meta, .ft-mod-playbooks .pb-label { color: var(--fg); font-size: 11px; overflow-wrap: anywhere; }
+.ft-mod-playbooks .pb-note { margin: 0; color: var(--fg); overflow-wrap: anywhere; }
+.ft-mod-playbooks .pb-note:empty { display: none; }
+.ft-mod-playbooks .pb-dim { color: var(--dim); font-size: 11px; }
+.ft-mod-playbooks .pb-attn, .ft-mod-playbooks .pb-warn { color: var(--amber); overflow-wrap: anywhere; }
+.ft-mod-playbooks .pb-bad { color: var(--red); }
+.ft-mod-playbooks .pb-s-ready .pb-role { color: var(--neon); }
+.ft-mod-playbooks .pb-s-failed .pb-role { color: var(--red); }
+.ft-mod-playbooks .pb-s-needs .pb-role, .ft-mod-playbooks .pb-s-unsure .pb-role { color: var(--amber); }
+.ft-mod-playbooks .pb-field { display: flex; flex-direction: column; gap: 3px; }
+.ft-mod-playbooks .pb-input { font: inherit; color: var(--fg); background: var(--bg0); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 8px; min-width: 0; }
+.ft-mod-playbooks textarea.pb-input { resize: vertical; }
+.ft-mod-playbooks .pb-text { margin: 0; font: inherit; color: var(--fg); background: var(--bg0); border: 1px solid var(--line2); border-radius: 5px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ft-mod-playbooks .pb-btn { font: inherit; color: var(--fg); background: var(--bg1); border: 1px solid var(--edge); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+.ft-mod-playbooks .pb-btn.pb-primary { background: var(--neon); border-color: var(--neon); color: var(--bg0); font-weight: 700; }
+.ft-mod-playbooks .pb-btn.pb-on { border-color: var(--neon); color: var(--strong); }
+.ft-mod-playbooks .pb-btn.pb-retry { border-color: var(--amber); color: var(--amber); }
+.ft-mod-playbooks .pb-btn.pb-danger { border-color: var(--red); color: var(--red); }
+.ft-mod-playbooks .pb-btn:disabled { border-style: dashed; background: var(--bg1); color: var(--dim); cursor: default; }
+.ft-mod-playbooks .ft-body :focus, .ft-mod-playbooks.ft-surface :focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }

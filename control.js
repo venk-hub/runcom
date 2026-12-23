@@ -11,6 +11,9 @@ const { execFile } = require('child_process');
 const jr = require('./journal');
 const agentsTable = require('./bin/agents');
 const consentText = require('./bin/consent-text'); // the words of the three permission questions
+const questions = require('./features/questions');
+const statusRules = require('./features/status/rules');
+const { outcome } = require('./features/status/outcome');
 
 const KEYS = {
   enter: '\r', return: '\r', esc: '\x1b', escape: '\x1b', tab: '\t', 'shift-tab': '\x1b[Z', space: ' ',
@@ -160,6 +163,8 @@ function start(ctx) {
     return r;
   };
   const procOf = (r) => { try { return r.p.process || ''; } catch { return ''; } };
+  // Which agent runs in this pane: from its process name AND its command line (Claude Code's process is named "claude.exe").
+  const agentOfPane = (r) => agentsTable.agentOf(procOf(r), r.cmd);
   const atPrompt = (r) => procOf(r).replace(/^-/, '') === ctx.shellName;
 
   // The identity check (see lookPeer). ctx.peerCheck: tests may supply their own; ctx.tools: other lsof/ps paths.
@@ -188,6 +193,17 @@ function start(ctx) {
     console.error(`control: REFUSED pane ${claimed}'s credential for "${op}" from pid ${e.pid || '?'} (${e.program || '?'}), which is not running inside pane ${claimed}`);
   }
 
+  // ----- Parked panes (features/park): their agent was ended and only `runcom wake` types there. -----
+  async function isParked(id) {
+    const r = panes.get(Number(id));
+    if (!r || !(ctx.features && ctx.features.parked)) return false;
+    if (!r.jid) r.jid = ((await ask(r.wc, 'featurePane', { id: Number(id) }).catch(() => null)) || {}).jid; // not journalled yet
+    return !!(r.jid && ctx.features.parked(r.jid));
+  }
+  async function notParked(ids) {
+    for (const id of ids) if (await isParked(id)) throw new Error(`pane ${id} is parked: runcom wake ${id}. Nothing was typed.`);
+  }
+
   // ----- Task tokens (how a driver can trust a report from a worker that can't prove which pane it is) -----
   // `runcom send` puts a fresh token where the brief says {token}. A worker that passes it back with
   // `runcom msg --token` gets its report marked "unverified sender, task token matches". The token is one random
@@ -209,6 +225,12 @@ function start(ctx) {
     const t = crypto.randomBytes(16).toString('hex');
     taskTokens.set(t, { driver, worker, at: Date.now(), uses: 0 });
     return t;
+  }
+  // Whether this Runcom issued the token (and it is still good); does not use it up.
+  function knowsToken(token) {
+    if (typeof token !== 'string' || token.length >= 200) return false;
+    const v = taskTokens.get(token) || restoredTokens.get(jr.hashToken(token));
+    return !!v && Date.now() - v.at <= TASK_TTL;
   }
   function takeTaskToken(token, to, from) {
     let v = typeof token === 'string' ? taskTokens.get(token) : null;
@@ -302,12 +324,39 @@ function start(ctx) {
     return { clean, tileRef, tileName, tileFull };
   }
 
+  // The person's "don't ask" switch (trust.js). The project that holds every one of these tiles, or null: the same
+  // window and the same project id. (Name and folder only look the setting up: an agent can make a look-alike.)
+  async function oneProject(ids) {
+    let found = null;
+    for (const id of ids) {
+      const r = panes.get(id);
+      if (!r || r.wc.isDestroyed()) return null;
+      const list = await ask(r.wc, 'projects').catch(() => null);
+      const pr = (Array.isArray(list) ? list : []).find((x) => (x.panes || []).includes(id));
+      if (!pr || (found && (found.wc !== r.wc || found.projectId !== pr.projectId))) return null;
+      found = { ...pr, wc: r.wc };
+    }
+    return found;
+  }
+  // True when the person has said not to ask for this: the asker is a real tile, and the switch is on for the whole app
+  // or for the one project that holds the asker and every tile asked about. Nothing is granted or remembered, so
+  // switching it off takes effect at the next command.
+  async function trusted(from, ids) {
+    if (!ctx.trust || !from || !panes.has(from)) return false;
+    if (ctx.trust.all()) return true;
+    const pr = await oneProject([from, ...ids]);
+    return !!pr && ctx.trust.has(pr);
+  }
+
   // Resolves when `from` may act on `ids` at `level`, asking the person if needed; throws if not. alive() says whether
   // the caller is still waiting: once it has gone, its question is withdrawn and nothing it asked for is done.
-  async function consent(from, ids, verb, { level = 'drive', asDriver = false, alive = () => true } = {}) {
-    const lvl = asDriver ? 'init' : level;
-    const need0 = asDriver ? [ids[0]] : ids.filter((id) => !allowed(from, id, level));
+  // once: a yes is for this one action only (park, wake): asked every time whatever was allowed before, and nothing is granted.
+  async function consent(from, ids, verb, { level = 'drive', asDriver = false, once = false, alive = () => true } = {}) {
+    const lvl = asDriver ? 'init' : once ? verb : level;
+    const has = (id) => (once ? owns(from, id) : allowed(from, id, level));
+    const need0 = asDriver ? [ids[0]] : ids.filter((id) => !has(id));
     if (!need0.length) return;
+    if (await trusted(from, need0)) return;
     const refusedNow = () => {
       const r = need0.filter((id) => refusedUntil(from, id, lvl) > Date.now());
       if (r.length) throw new Error(`the person did not allow pane ${from} to ${verb} pane ${r.join(', ')} (asked less than a minute ago); nothing was done`);
@@ -316,8 +365,9 @@ function start(ctx) {
     const prev = asking.get(from) || Promise.resolve();
     const run = prev.then(async () => {
       if (!alive()) throw new Error(GONE);
-      const need = asDriver ? [ids[0]] : ids.filter((id) => !allowed(from, id, level));
+      const need = asDriver ? [ids[0]] : ids.filter((id) => !has(id));
       if (!need.length) return; // allowed meanwhile
+      if (await trusted(from, need)) return; // switched on while this waited its turn
       refusedNow();
       const st = await state(from);
       const fresh = await foreground([from, ...need]);
@@ -338,10 +388,18 @@ function start(ctx) {
         const target = row(ids[0]);
         const others = st.filter((x) => x.id !== target.id && x.window === target.window && x.tabIndex === target.tabIndex);
         q = consentText.build({ asDriver: true, askedBy: me ? tileName(me) : `Tile #${from}`, askedByFull: me ? tileFull(me, tileName(me)) : `Tile #${from}`, targets: [tileName(target)], full: [tileFull(target, tileName(target))], mates: others.map(tileRef), where: [] });
+      } else if (once) {
+        const Verb = verb[0].toUpperCase() + verb.slice(1);
+        const does = verb === 'park' ? 'The agent there is ended to free memory. The tile and its conversation are kept.' : 'The agent there resumes its conversation.';
+        q = { message: `${Verb} ${consentText.nameList(need.map((id) => tileRef(row(id))))}?`, buttons: [Verb, consentText.NOT_NOW],
+          detail: `runcom ${verb} was typed in ${me ? tileName(me) : `Tile #${from}`}, which did not open ${need.length === 1 ? 'that tile' : 'those tiles'}. ${does} This is for this time only.\n\n${need.map((id) => tileFull(row(id))).join('\n')}` };
       } else {
         const checkbox = tabMates.some((id) => !allowed(from, id, level) && !need.includes(id));
         q = consentText.build({ level, asker: me ? tileName(me) : `Tile #${from}`, askerFull: me ? tileFull(me, tileName(me)) : '', targets: need.map((id) => tileRef(row(id))), full: need.map((id) => tileFull(row(id))), where: whereLines, checkbox });
       }
+      // The third button, offered when the asker and every tile asked about are in one project.
+      const home = ctx.trust ? await oneProject([from, ...need]) : null;
+      if (home) Object.assign(q, consentText.withDontAsk(q, clean(home.name)));
       // Withdraw the question if the command that asked goes away while the person is deciding.
       const abort = new AbortController();
       const watch = setInterval(() => { if (!alive()) abort.abort(); }, 300);
@@ -355,12 +413,14 @@ function start(ctx) {
         throw new Error(`the person did not allow pane ${from} to ${verb} pane ${need.join(', ')}; nothing was done. `
           + 'Use panes you created (runcom new), or ask the person.');
       }
+      if (ans.always && home) { ctx.trust.set(home, true); return; } // the switch, not a grant: off again means off
       if (asDriver) {
         const target = row(ids[0]);
         grant(from, target.id, 'drive');
         st.filter((x) => x.id !== target.id && x.window === target.window && x.tabIndex === target.tabIndex).forEach((x) => grant(target.id, x.id, 'drive'));
         return;
       }
+      if (once) return;
       need.forEach((id) => grant(from, id, level));
       if (ans.checked) tabMates.forEach((id) => grant(from, id, level));
     });
@@ -419,10 +479,14 @@ function start(ctx) {
       rows.push(...((await ask(wc, 'state')) || []).map((x) => ({ ...x, window: wc.id })));
     }
     const fresh = await foreground(rows.map((x) => x.id));
+    const home = from && ctx.trust ? await oneProject([from]) : null;
+    const unasked = (id) => !!(ctx.trust && from && panes.has(from) && (ctx.trust.all() || (home && ctx.trust.has(home) && panes.get(id).wc === home.wc && home.panes.includes(id))));
     return Promise.all(rows.filter((x) => panes.has(x.id)).map(async (x) => {
       const r = panes.get(x.id);
+      r.jid = x.jid || r.jid;
+      const parked = ctx.features && ctx.features.parked && r.jid && ctx.features.parked(r.jid);
       return {
-        ...x, running: running({ id: x.id, process: procOf(r) }, fresh), self: x.id === from, mine: !!from && x.id !== from && (r.driver === from || allowed(from, x.id)),
+        ...x, ...(parked ? { status: { state: 'parked', text: '' } } : {}), running: running({ id: x.id, process: procOf(r) }, fresh), self: x.id === from, mine: !!from && x.id !== from && (allowed(from, x.id) || unasked(x.id)), // what would be allowed now: a driver restored from a restart is not a permission
         process: procOf(r), busy: !atPrompt(r), cwd: await ctx.cwdOf(x.id),
         task: r.task ? r.task.text : '', mail: (mail.get(x.id) || []).length,
         driver: r.driver || 0, // who last gave it instructions (0: nobody)
@@ -527,6 +591,7 @@ function start(ctx) {
       ...[...restoredTokens].map(([h, v]) => ({ h, ...v })),
     ].filter((v) => now - v.at < TASK_TTL && panes.has(v.driver) && panes.has(v.worker))
       .map((v) => ({ h: v.h, driverJid: panes.get(v.driver).jid || '', workerJid: panes.get(v.worker).jid || '', at: v.at, uses: v.uses })).filter((v) => v.driverJid && v.workerJid).slice(0, 256);
+    jr.guardShared(Object.values(entries).map((e) => e.resume)); // several agents in one folder: never "--continue" (F3)
     return { v: 1, savedAt: now, app: { pid: process.pid }, closed: null, panes: entries, tokens };
   }
   const safeCmdOf = (c) => (ctx.safeCmd ? ctx.safeCmd(c) : String(c || '').split(/\s+/)[0]);
@@ -545,6 +610,7 @@ function start(ctx) {
       if (e.reportSent) r.reportSent = { text: e.reportSent.text, at: e.reportSent.at, verified: e.reportSent.verified, task: e.reportSent.task, peer: e.reportSent.peer };
       if (e.reportReceived) r.reportReceived = { text: e.reportReceived.text, at: e.reportReceived.at, verified: e.reportReceived.verified, task: e.reportReceived.task, peer: e.reportReceived.peer };
     }
+    jr.guardShared(fresh.map(([, , e]) => e.resume)); // the records kept across the restart, same rule
     let mails = 0;
     for (const [jid, id, e, r] of fresh) {
       if (e.driverJid && jidIds.has(e.driverJid)) { r.driver = jidIds.get(e.driverJid); if (!r.wc.isDestroyed()) ask(r.wc, 'relate', { worker: id, driver: r.driver }).catch(() => {}); }
@@ -669,10 +735,14 @@ function start(ctx) {
   async function enterProject(from, dest, ids, verb, alive) {
     const me = panes.get(from);
     if (!me || !dest || dest.wc !== me.wc) return; // not a pane's own call, or another window (the move itself refuses)
+    if (ctx.trust && ctx.trust.all()) return; // "never ask"
     const list = (x) => (Array.isArray(x) ? x : []);
-    const mine = list(await ask(me.wc, 'projects')).find((x) => x.panes.includes(from));
+    const projects = list(await ask(me.wc, 'projects'));
+    const mine = projects.find((x) => x.panes.includes(from));
     if (!mine || mine.projectId === dest.projectId) return; // its own project (or no project to speak of)
-    const key = `${from}|${dest.wc.id}|${dest.projectId}`;
+    // Is the project being entered switched to "don't ask"? A yes given before it was does not cover it now.
+    const open = !!(ctx.trust && ctx.trust.has(projects.find((x) => x.projectId === dest.projectId)));
+    const key = `${from}|${dest.wc.id}|${dest.projectId}|${open}`;
     if (entered.has(key)) return;
     const tabsNow = list(await ask(me.wc, 'tabs'));
     const home = (id) => (tabsNow.find((t) => t.panes.includes(id)) || {}).projectId;
@@ -680,7 +750,7 @@ function start(ctx) {
     const meRow = (await state(from)).find((x) => x.id === from) || { id: from };
     const N = tileNamers(await foreground([from]));
     const asker = N.tileName(meRow);
-    await personSays(from, `${from}|enter|${dest.wc.id}|${dest.projectId}`, consentText.buildProject({ asker, askerFull: N.tileFull(meRow, asker), home: mine.name, project: dest.name, verb }), alive);
+    await personSays(from, `${from}|enter|${dest.wc.id}|${dest.projectId}`, consentText.buildProject({ asker, askerFull: N.tileFull(meRow, asker), home: mine.name, project: dest.name, verb, open }), alive);
     entered.add(key);
   }
 
@@ -703,13 +773,43 @@ function start(ctx) {
     if (!r) return;
     r.sentAt = Date.now();
     r.task = { text: plain(String(text)).replace(/\s+/g, ' ').trim().slice(0, 160), from };
+    r.brief = { text: jr.redact(plain(String(text))).slice(0, 4000), from, at: r.sentAt }; // whole, for modules (api.brief); memory only
     if (from && from !== id) { r.driver = from; if (!r.wc.isDestroyed()) ask(r.wc, 'relate', { worker: id, driver: from }).catch(() => {}); }
+  }
+  // Whether the pane owes a report (features/status): a task that names `runcom msg` sets it, another task clears it, a
+  // short answer leaves it. Only for what one pane gives another. Returns a function that takes it back (nothing typed).
+  function noteExpect(id, from, text) {
+    const r = panes.get(id);
+    if (!r || !(from > 0) || from === id) return () => {};
+    let wants = null;
+    try { wants = statusRules.expectsReport(String(text)); } catch (err) { console.error('status expect:', err.message); }
+    if (wants !== true && wants !== false) return () => {};
+    const before = r.expect || null;
+    const mine = wants ? { from, at: r.sentAt || Date.now() } : null;
+    r.expect = mine;
+    return () => { if (r.expect === mine) r.expect = before; };
+  }
+  // What happened to one send, for the person: 'delivered' | 'typed' | 'unknown' (features/status/outcome.js). The screen
+  // is looked at only when a known agent gave no sign of having taken the text. Never fails the send.
+  async function sendOutcome(id, r, text, { result, enter, agent, shell }) {
+    try {
+      let stillInInput = false;
+      if (enter && agent && !shell && panes.has(id) && (result === 'unconfirmed' || result === 'unreported')) {
+        if (result === 'unreported') { // type() has only just pressed Enter: let the program redraw first
+          const t0 = Date.now();
+          await sleep(300);
+          while (panes.has(id) && Date.now() - r.lastOut < 200 && Date.now() - t0 < 2500) await sleep(50);
+        }
+        stillInInput = await inputStillHolds(r, id, text);
+      }
+      return outcome({ result, enter, agent, atPrompt: shell, stillInInput });
+    } catch (err) { console.error('send outcome:', err.message); return 'unknown'; }
   }
   // A guard for send/key: refuse if the pane isn't running what the sender thinks it is.
   function expectProgram(id, want) {
     if (!want) return;
     const r = rec(id);
-    const have = `${procOf(r)} ${r.cmd || ''}`.toLowerCase();
+    const have = (atPrompt(r) ? procOf(r) : `${procOf(r)} ${r.cmd || ''}`).toLowerCase(); // r.cmd is from the last look: at a prompt it is stale
     if (!have.includes(String(want).toLowerCase())) throw new Error(`pane ${id} is running "${procOf(r)}", not "${want}"; nothing was sent`);
   }
 
@@ -735,14 +835,23 @@ function start(ctx) {
       await sleep(Math.min(250, Math.max(20, COOKED_WAIT / 4)));
     }
   }
-  async function type(id, text, { enter, clear }) {
+  // guard (modules' sends): throws when the tile no longer holds what the text is for. It runs right before every write,
+  // and such a send never clears what the person has half-typed.
+  async function type(id, text, opts) {
     const r = rec(id);
+    r.typing = (r.typing || 0) + 1; // a pane being typed into is not parked
+    try { return await typeNow(id, text, opts); } finally { r.typing--; }
+  }
+  async function typeNow(id, text, { enter, clear, guard }) {
+    const r = rec(id);
+    await notParked([id]);
     // Bracketed-paste markers inside the text would end our paste early and turn the rest into typed keys: drop them.
     let data = String(text).replace(/\x1b\[20[01]~/g, '').replace(/\r?\n/g, '\r');
     const pasted = data.includes('\r') || data.length > 200;
     if (data.includes('\r') && await ask(r.wc, 'bracketed', { id }).catch(() => false)) data = `\x1b[200~${data}\x1b[201~`;
     if (data) { const held = await cookedHold(id, r, data); if (held) return held; } // nothing is typed in that case
-    if (clear || atPrompt(r)) r.p.write('\x15'); // clear anything half-typed (always safe at a shell prompt)
+    if (guard) guard(false);
+    else if (clear || atPrompt(r)) r.p.write('\x15'); // clear anything half-typed (always safe at a shell prompt)
     if (data) r.p.write(data);
     if (!enter) return 'typed';
     const t0 = Date.now();
@@ -750,12 +859,14 @@ function start(ctx) {
     while (panes.has(id) && Date.now() - r.lastOut < 200 && Date.now() - t0 < 2500) await sleep(50);
     if (!panes.has(id)) return 'closed';
     const sentAt = Date.now();
+    await notParked([id]);
+    if (guard) guard(true);
     r.p.write('\r');
     // A program that reports its state should say "working" once it has the message. If it doesn't, and the
     // text arrived as a paste, the Enter was probably swallowed: press it once more.
     // A known agent that has not reported any state in this pane: it may still be starting (a text typed then can land
     // in a start-up question), or be a version that never reports. Say so instead of "sent".
-    if (!r.proto && !atPrompt(r) && agentsTable.agentOf(procOf(r))) return 'unreported';
+    if (!r.proto && !atPrompt(r) && agentOfPane(r)) return 'unreported';
     if (!r.proto || atPrompt(r)) return 'typed';
     // "idle" is not a reaction: an agent that is starting reports it just before it can take input, and a text that
     // arrived a moment earlier is still sitting in its input box. Working, blocked, done and error are.
@@ -771,7 +882,7 @@ function start(ctx) {
     // ("Yes" is usually the default). So it is pressed only when the typed text is still visible in an input line;
     // otherwise nothing more is pressed: the program gets the same time to report, and the driver is told if it
     // doesn't ("unconfirmed": read the pane, then decide).
-    if (await inputStillHolds(r, id, String(text))) { r.p.write('\r'); }
+    if (await inputStillHolds(r, id, String(text))) { if (guard) guard(true); r.p.write('\r'); }
     if (panes.has(id) && await reacted(3000)) return r.proto.state;
     return 'unconfirmed';
   }
@@ -787,7 +898,7 @@ function start(ctx) {
     const tail = last.slice(-24);
     let screen = '';
     try { screen = String(((await ask(r.wc, 'read', { id, lines: 14 })) || {}).text || ''); } catch { return false; }
-    const who = agentsTable.agentOf(procOf(r));
+    const who = agentOfPane(r);
     const lines = screen.split('\n').map(plainLine).filter(Boolean).filter((l) => !agentsTable.isFooter(who, l)); // "? for shortcuts" is not a question
     let k = -1;
     lines.forEach((l, i) => { if (l.includes(tail)) k = i; });
@@ -804,7 +915,7 @@ function start(ctx) {
   // the next move, and type nothing. A short single-line text is an answer ("y"), not a brief, and goes through.
   async function guardBrief(id, text, { answer, raw }) {
     const r = rec(id);
-    const who = agentsTable.agentOf(procOf(r));
+    const who = agentOfPane(r);
     if (!who || atPrompt(r)) return;
     const label = agentsTable.AGENTS[who].label;
     if (!raw) {
@@ -844,27 +955,42 @@ function start(ctx) {
   }
 
   const ops = {
-    async list(a, from) { return { panes: await state(from) }; },
+    async list(a, from) {
+      const rows = await state(from);
+      // modules may add fields to a row (features/status: source, since, age, flag)
+      if (ctx.features && ctx.features.decorateRows) {
+        try { ctx.features.decorateRows(rows, person.facts()); } catch (err) { console.error('features list:', err.message); }
+      }
+      return { panes: rows };
+    },
 
     async send(a, from, alive) {
       const ids = await targets(a.target, from);
       ids.forEach((id) => expectProgram(id, a.expect));
       await consent(from, ids, 'type into', { asDriver: !!a.asDriver && ids.length === 1 && ids[0] !== from, alive });
       ids.forEach((id) => { rec(id); expectProgram(id, a.expect); }); // again: panes may have changed while the person decided
+      await notParked(ids);
       for (const id of ids) await guardBrief(id, String(a.text), { answer: !!a.answer, raw: !!a.raw });
       flash(ids, from, a.text);
       const results = {};
+      const outcomes = {};
       await Promise.all(ids.map(async (id) => {
         instructed(id, from, a.text);
+        const takeBack = noteExpect(id, from, a.text);
         // {pane} and {driver} become the receiving pane's id and the sender's, so one brief can tell every worker
         // how to report back: 'when done run: runcom msg {driver} --from {pane} "<result>"'
         // {token}: a one-task reply token for this worker (see "Task tokens"); any earlier one for it stops working
         revokeTaskTokens(from, id);
         const tok = /\{token\}/.test(String(a.text)) ? issueTaskToken(from, id) : '';
         const text = String(a.text).replace(/\{pane\}/g, String(id)).replace(/\{driver\}/g, String(from || '')).replace(/\{token\}/g, tok);
-        results[id] = await type(id, text, { enter: a.enter !== false, clear: !!a.clear });
+        const r = rec(id);
+        // looked at before typing: a command typed at a prompt has become the agent by the time type() returns
+        const was = { enter: a.enter !== false, shell: atPrompt(r), agent: atPrompt(r) ? '' : agentOfPane(r) || '' };
+        results[id] = await type(id, text, { enter: was.enter, clear: !!a.clear });
+        if (/^cooked:/.test(results[id])) takeBack();
+        outcomes[id] = await sendOutcome(id, r, text, { ...was, result: results[id] });
       }));
-      return { sent: ids, results };
+      return { sent: ids, results, outcomes };
     },
 
     async key(a, from, alive) {
@@ -872,6 +998,7 @@ function start(ctx) {
       ids.forEach((id) => expectProgram(id, a.expect));
       const bytes = (a.keys || []).map(keyBytes).join(''); // unknown key names fail before anyone is asked
       await consent(from, ids, 'press keys in', { alive });
+      await notParked(ids);
       ids.forEach((id) => expectProgram(id, a.expect));
       ids.forEach((id) => { const r = rec(id); r.p.write(bytes); if (from && from !== id) r.driver = from; });
       flash(ids, from);
@@ -895,6 +1022,7 @@ function start(ctx) {
       if (!atPrompt(r)) throw new Error(`pane ${id} is busy running "${procOf(r)}", not at a shell prompt. Use send/key/read to talk to that program, or wait for it.`);
       if (/[\r\n]/.test(a.command)) throw new Error('`run` takes a single line; join steps with && or ; (or use send)');
       await consent(from, [id], 'run commands in', { alive });
+      await notParked([id]);
       rec(id); // still open?
       if (!atPrompt(r)) throw new Error(`pane ${id} is busy running "${procOf(r)}", not at a shell prompt`);
       const n = crypto.randomBytes(3).toString('hex');
@@ -962,7 +1090,7 @@ function start(ctx) {
               try {
                 const r = panes.get(p.id);
                 const scr = String(((await ask(r.wc, 'read', { id: p.id, lines: 30 })) || {}).text || '');
-                const known = agentsTable.promptOn(agentsTable.agentOf(procOf(r)), scr);
+                const known = agentsTable.promptOn(agentOfPane(r), scr);
                 if (known) p.prompt = { id: known.id, what: known.what, answers: known.answers };
                 p.question = scr.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l.trim()).slice(-12).join('\n');
               } catch {}
@@ -995,6 +1123,7 @@ function start(ctx) {
       const task = !verified && takeTaskToken(a.token, to, from);
       const now = Date.now();
       mail.set(to, [...(mail.get(to) || []), { from, text, at: now, verified, task, route: a.route === 'file' ? 'file' : 'socket' }]);
+      if (ctx.features) { try { ctx.features.report({ from, to, text, at: now, verified }); } catch (err) { console.error('features report:', err.message); } }
       // The journal keeps the last report each pane sent and received (text, who, whether verified): see journalSnapshot.
       const rep = { text: text.slice(0, 600), at: now, verified, task: !!task };
       if (panes.has(from)) panes.get(from).reportSent = { ...rep, peer: to };
@@ -1034,6 +1163,7 @@ function start(ctx) {
     async rerun(a, from, alive) {
       const ids = a.target ? await targets(a.target, from) : [...panes.keys()].filter((id) => allowed(from, id));
       await consent(from, ids, 'type a previous command into', { alive });
+      if (a.target) await notParked(ids); // without a target, the window passes over them
       const done = [];
       for (const wc of new Set(ids.map((id) => rec(id).wc))) {
         const res = await ask(wc, 'rerun', { ids: ids.filter((id) => rec(id).wc === wc) });
@@ -1059,6 +1189,7 @@ function start(ctx) {
     async resume(a, from, alive) {
       const ids = a.target ? await targets(a.target, from) : [...panes.keys()].filter((id) => allowed(from, id) && carried.has((panes.get(id) || {}).jid));
       await consent(from, ids, 'type a resume command into', { alive });
+      if (a.target) await notParked(ids);
       const done = [];
       const skipped = [];
       for (const wc of new Set(ids.map((id) => rec(id).wc))) {
@@ -1104,7 +1235,7 @@ function start(ctx) {
         if (!now) throw new Error(`tab "${t.name}" is no longer there; nothing was closed`);
         const ids = livePanes(now.panes);
         const unapproved = ids.filter((id) => !allowed(from, id));
-        if (unapproved.length) throw new Error(`tab "${t.name}" now also holds pane ${unapproved.join(', ')}, which pane ${from} may not close; nothing was closed`);
+        if (unapproved.length && !(await trusted(from, unapproved))) throw new Error(`tab "${t.name}" now also holds pane ${unapproved.join(', ')}, which pane ${from} may not close; nothing was closed`);
         busyIn(ids);
         // Close exactly the panes checked above, one by one (a tab closes with its last pane). Never close the tab by
         // id: a pane moved in after this point would go with it, unchecked and unasked.
@@ -1143,7 +1274,7 @@ function start(ctx) {
         // Again after any question: the last move may have changed meanwhile, to one with other panes.
         const now = (await ask(me.wc, 'movePeek', { redo: !!a.redo })) || { ids: [] };
         const unapproved = now.ids.filter((id) => panes.has(id) && !allowed(from, id));
-        if (unapproved.length) throw new Error(`the move to ${a.redo ? 'redo' : 'undo'} changed and now involves pane ${unapproved.join(', ')}; nothing was moved. Try again.`);
+        if (unapproved.length && !(await trusted(from, unapproved))) throw new Error(`the move to ${a.redo ? 'redo' : 'undo'} changed and now involves pane ${unapproved.join(', ')}; nothing was moved. Try again.`);
         return ask(me.wc, 'moveUndo', { redo: !!a.redo }, 15000);
       }
       const ids = await targets(a.target, from);
@@ -1182,13 +1313,21 @@ function start(ctx) {
     },
 
     // The projects of every window (name, root, colour, tabs, panes, which panes need you), or (a.saved) the saved ones.
+    // runcom consent status: reads the person's switch. There is no operation that sets it.
+    async consent(a, from) {
+      const pr = from ? await oneProject([from]) : null;
+      let projectsOn = 0; // of the projects open now
+      for (const wc of ctx.trust ? windows() : []) projectsOn += ((await ask(wc, 'projects').catch(() => [])) || []).filter((x) => ctx.trust.has(x)).length;
+      return { all: !!(ctx.trust && ctx.trust.all()), project: pr ? pr.name : '', projectOn: !!(pr && ctx.trust && ctx.trust.has(pr)), projectsOn };
+    },
+
     async projects(a, from) {
       if (a.saved) return { saved: ctx.savedProjects ? ctx.savedProjects.list() : [] };
       const me = panes.get(from);
       const out = [];
       for (const wc of windows()) {
         const list = (await ask(wc, 'projects')) || [];
-        out.push(...list.map((p) => ({ ...p, window: wc.id, here: !!me && p.panes.includes(from) })));
+        out.push(...list.map(({ uid, ...p }) => ({ ...p, window: wc.id, here: !!me && p.panes.includes(from) })));
       }
       return { projects: out };
     },
@@ -1262,10 +1401,248 @@ function start(ctx) {
 
     async focus(a, from) {
       const id = await one(a.target, from);
-      if (!allowed(from, id, 'read')) throw new Error(`pane ${from} may not bring pane ${id} to the front: it did not create it and has not been allowed to read or control it`);
+      if (!allowed(from, id, 'read') && !(await trusted(from, [id]))) throw new Error(`pane ${from} may not bring pane ${id} to the front: it did not create it and has not been allowed to read or control it`);
       await ask(rec(id).wc, 'focus', { id });
       return { focused: id };
     },
+  };
+
+  // ----- The window's modules (features/api.js): what the PERSON does there, or a rule the person set. -----
+  // No permission question (the person can type into any pane), but the same safeguards as `send`: the program that was
+  // expected, no brief typed into a question, control bytes of a paste dropped, the echo awaited before Enter.
+  const byRule = (by) => /^rule:[\w.:-]{1,80}$/.test(String(by || ''));
+  function origin(by) {
+    if (by === undefined || by === 'person') return false;
+    if (byRule(by)) return true;
+    throw new Error('by: "person" or "rule:<id>"');
+  }
+  const blockedNow = (r) => !!(r.proto && r.proto.state === 'blocked');
+  async function needNotice() {
+    if (!(ctx.notice && await ctx.notice.require())) throw new Error(NOTICE_REFUSED);
+  }
+  // ----- What is in a tile at this very moment (modules only) -----
+  // The window's list of what runs where is a few seconds old, and an agent can leave in that time: its words would then be
+  // typed at a shell and run. So a module's send looks again, here, at the moment of sending.
+  const BARE_SHELL = /^-?(zsh|bash|sh|fish|dash|ksh|tcsh|csh)(\s+-[A-Za-z-]+)*$/;
+  async function liveIn(id) {
+    const r = rec(id);
+    const fg = atPrompt(r) ? null : (await foregrounds([id])).get(id);
+    const cmd = fg ? (ctx.shortCommand ? ctx.shortCommand(fg.args) : fg.args) : '';
+    const shell = atPrompt(r) || BARE_SHELL.test(cmd);
+    const proc = procOf(r);
+    r.cmd = shell ? '' : cmd || r.cmd;
+    return { r, proc, shell, cmd: shell ? '' : cmd, run: shell || !fg ? 0 : fg.pid, started: shell || !fg ? 0 : fg.start || 0, agent: shell ? null : agentsTable.agentOf(proc, cmd) };
+  }
+  // Throws unless this is still the tile (jid: its journal id) and the program (run) that were chosen. Numbers are used
+  // again after a tile closes, and one agent can be ended and another started in the same tile.
+  async function stillChosen(id, now, { jid, run }) {
+    if (jid) {
+      const v = await ask(now.r.wc, 'featurePane', { id }).catch(() => null);
+      if (!v || v.jid !== jid) throw new Error(`pane ${id} is not the pane that was chosen: that one has closed and its number is in use again. Nothing was typed.`);
+    }
+    if (run && now.run !== Number(run)) throw new Error(`pane ${id}: the program that was chosen has ended or been started again. Nothing was typed.`);
+  }
+  // Throws unless the tile holds what the caller means (expect: an agent's name, or part of a command line). A bare shell
+  // is refused unless the caller says it knows (shell: true). check(): the cheap look to repeat right before each write.
+  async function meantFor(id, { expect, shell, jid, run } = {}) {
+    const now = await liveIn(id);
+    const want = String(expect || '').trim().toLowerCase();
+    if (now.shell && !shell) throw new Error(`pane ${id}: ${want ? `${want} is no longer running there` : 'no agent is running there'} (it is at a shell prompt). Nothing was typed.`);
+    const same = agentsTable.AGENTS[want] ? now.agent === want : `${now.proc} ${now.cmd}`.toLowerCase().includes(want);
+    if (want && !same) throw new Error(`pane ${id} now runs "${now.cmd || now.proc}", not "${expect}". Nothing was typed.`);
+    await stillChosen(id, now, { jid, run });
+    const check = (typed) => {
+      if (panes.get(id) !== now.r || procOf(now.r) !== now.proc) {
+        throw new Error(`pane ${id}: the program there ended or changed just now. ${typed ? 'The text was typed, but Enter was not pressed.' : 'Nothing was typed.'}`);
+      }
+    };
+    return { ...now, check };
+  }
+
+  // Has the program that is there now reported a state? A report from before it started is the last program's.
+  const hasReported = (now) => !!(now.r.proto && !now.shell && now.r.proto.at >= now.started);
+
+  // ----- Parking (features/park/main.js). Claude Code's own record of its process, read fresh every time. -----
+  const sessionOf = (pid) => { try { return JSON.parse(fs.readFileSync(path.join(jhome, '.claude', 'sessions', `${Number(pid)}.json`), 'utf8')); } catch { return null; } };
+  // Is that conversation saved (so it can be resumed)? Its folder is named after where it was started.
+  // -> when it was begun (ms), or 0: not saved.
+  function transcript(cwd, id) {
+    const born = (dir) => { try { const s = fs.statSync(path.join(dir, `${id}.jsonl`)); return s.size > 0 ? s.birthtimeMs || 1 : 0; } catch { return 0; } };
+    const here = cwd ? born(jr.claudeDir(jhome, cwd)) : 0;
+    if (here) return here;
+    const root = path.join(jhome, '.claude', 'projects');
+    try { for (const d of fs.readdirSync(root)) { const at = born(path.join(root, d)); if (at) return at; } } catch {}
+    return 0;
+  }
+  // The last report this tile sent (the journal brings it back after a restart), if it belongs to this conversation.
+  const reportOf = (r, born) => (born && r.reportSent && r.reportSent.text && r.reportSent.at >= born ? { text: jr.redact(r.reportSent.text, 600), at: r.reportSent.at } : null);
+  // Everything below a process: [{ pid, args, rss (KB) }] and the KB of it and them together.
+  const family = (pid) => new Promise((resolve) => execFile(T.ps, ['-axww', '-o', 'pid=,ppid=,rss=,args='], { timeout: 3000, maxBuffer: 16 << 20 }, (_err, out) => {
+    const all = String(out || '').split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: +m[1], ppid: +m[2], rss: +m[3], args: m[4] }));
+    const under = new Set([pid]);
+    for (let more = true; more;) { more = false; for (const x of all) if (under.has(x.ppid) && !under.has(x.pid)) { under.add(x.pid); more = true; } }
+    resolve({ children: all.filter((x) => under.has(x.pid) && x.pid !== pid).map(({ pid: id, args, rss }) => ({ pid: id, args, rss })), rss: all.filter((x) => under.has(x.pid)).reduce((n, x) => n + x.rss, 0) });
+  }));
+  const reportedSince = (r, start) => (r.proto && r.proto.at >= start ? r.proto.state : null);
+
+  const person = {
+    async agentFacts(id) {
+      id = Number(id);
+      const r = rec(id);
+      const jid = ((await ask(r.wc, 'featurePane', { id }).catch(() => null)) || {});
+      r.jid = jid.jid || r.jid;
+      const fg = atPrompt(r) ? null : (await foregrounds([id])).get(id);
+      const det = fg && jr.detectAgent(fg.args);
+      const agent = det ? det.agent : null;
+      const fam = det ? await family(fg.pid) : { children: [], rss: 0 };
+      const live = agent === 'claude' && fg.start ? jr.claudeLive(jhome, fg.pid, fg.start) : null; // never a cached or worked-out id
+      const sess = live ? sessionOf(fg.pid) || {} : {};
+      const born = live ? transcript(sess.cwd, live.id) : 0;
+      return {
+        report: reportOf(r, born),
+        jid: r.jid || '', name: jid.name || '', cwd: await ctx.cwdOf(id),
+        pid: fg ? fg.pid : 0, start: fg ? fg.start || 0 : 0, agent, conv: live, saved: !!born,
+        sessionStatus: sess.status || null, waitingFor: sess.waitingFor || null, sessionCwd: sess.cwd || null,
+        reported: fg ? reportedSince(r, fg.start || 0) : null, createdBy: r.createdBy || 0, driver: r.driver || 0,
+        atPrompt: atPrompt(r), typing: !!r.typing || Date.now() - (r.sentAt || 0) < 3000, children: fam.children, rss: fam.rss,
+      };
+    },
+    // End that agent, only if it is still the very process, in the very conversation, and still doing nothing.
+    // The last look and the signal are in one step: no await between them.
+    async stopAgent(id, { pid, start, conv }) {
+      id = Number(id);
+      const r = rec(id);
+      const fg = (await foregrounds([id])).get(id);
+      const live = fg && fg.pid === pid && fg.start === start && start ? jr.claudeLive(jhome, pid, start) : null;
+      if (!live || live.id !== conv || panes.get(id) !== r) return { ok: false, code: 'gone' };
+      const state = reportedSince(r, start);
+      if ((sessionOf(pid) || {}).status !== 'idle' || (state !== 'done' && state !== 'idle') || r.typing) return { ok: false, code: 'working' };
+      try { process.kill(pid, 'SIGTERM'); } catch { return { ok: false, code: 'gone' }; }
+      carried.delete(r.jid);
+      return { ok: true };
+    },
+    isAlive(pid) { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } },
+    allPanes: () => [...panes.keys()],
+    // The person's own say-so for ending or resuming agents in tiles a shell tile did not open. Throws unless they agree.
+    consent: (from, ids, verb, alive) => consent(Number(from), ids.map(Number), verb, { once: true, alive }),
+    screenCells: (id) => ask(rec(id).wc, 'cells', { id: Number(id) }),
+    resetModes: (id) => ask(rec(id).wc, 'resetModes', { id: Number(id) }),
+    // One line at a shell prompt, run. Only there: never into a program.
+    async typeAtShell(id, line) {
+      const r = rec(id);
+      if (/[\x00-\x1f\x7f-\x9f]/.test(line)) throw new Error('that is not one line of text');
+      if (!atPrompt(r)) throw new Error(`pane ${id} is not at a shell prompt. Nothing was typed.`);
+      r.p.write(`\x15${line}\r`);
+      return { typed: line };
+    },
+    // What runs in a pane now, for a module that wants to show or check it.
+    // The last thing this pane was told through Runcom, as given (secrets blanked, at most 4000 characters), or null.
+    async brief(id) { return (panes.get(id) || {}).brief || null; },
+    // What features/status judges, for every pane. From memory only (no ps, no window): it is asked every 2 s.
+    facts() {
+      return [...panes].map(([id, r]) => ({
+        id, atPrompt: atPrompt(r), agent: atPrompt(r) ? '' : agentOfPane(r) || '',
+        proto: r.proto ? { state: r.proto.state, text: r.proto.text || '', at: r.proto.at } : null,
+        lastOut: r.lastOut || 0, expect: r.expect ? { ...r.expect } : null, reportAt: (r.reportSent && r.reportSent.at) || 0,
+      }));
+    },
+    async running(id) {
+      const now = await liveIn(Number(id));
+      const { shell, cmd, run } = now;
+      const reported = hasReported(now);
+      // ready: an agent that has said it is there and is not asking anything. An agent that is not ready and not asking is
+      // still starting (or is a version that never reports): a send to it is refused.
+      return { shell, cmd, run, agent: now.agent || '', reported, ready: !!now.agent && reported && !blockedNow(now.r) };
+    },
+    // shell: true also types into a pane that is at a shell prompt, and never presses Enter there.
+    async send(id, text, { enter = true, expect, by, answer = false, shell = false, starting = false, jid, run } = {}) {
+      const rule = origin(by);
+      id = Number(id);
+      const r = rec(id);
+      await notParked([id]);
+      // control characters are keys, not text: only newline and tab are let through
+      const words = String(text || '').replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
+      if (!words) throw new Error('there is nothing to send');
+      if (rule) await needNotice();
+      const asked = (typed) => { if (blockedNow(r) && (rule || !answer)) throw new Error(`pane ${id} is waiting for an answer to a question, not for text; ${typed ? 'the text was typed, but Enter was not pressed' : 'nothing was sent'}`); };
+      asked();
+      const now = await meantFor(id, { expect, shell, jid, run });
+      // without bracketed paste every newline is an Enter: the program would take the first line by itself
+      if (words.includes('\n') && !await ask(r.wc, 'bracketed', { id }).catch(() => false)) throw new Error(`pane ${id} cannot take text of several lines as one paste; nothing was typed`);
+      // an agent that has reported nothing may be starting, or asking its start-up question: look, whatever the length
+      if (now.agent && !hasReported(now) && !(answer && !rule)) {
+        const screen = String(((await ask(r.wc, 'read', { id, lines: 30 }).catch(() => null)) || {}).text || '');
+        if (agentsTable.promptOn(now.agent, screen)) throw new Error(`pane ${id} is waiting for an answer to a question, not for text; nothing was sent`);
+        // starting: true is the person saying "send it anyway"; a rule may not
+        if (!starting || rule) throw new Error(`pane ${id}: ${now.agent} is still starting (it has not said it is ready). Nothing was typed. Try again in a moment.`);
+      }
+      await guardBrief(id, words, { answer: !!answer && !rule, raw: false });
+      const guard = (typed) => { now.check(typed); asked(typed); };
+      guard(false);
+      instructed(id, 0, words);
+      return { result: await type(id, words, { enter: enter && !now.shell, clear: false, guard }) };
+    },
+    async keys(id, keys, { expect, by, shell = false, jid, run } = {}) {
+      if (origin(by)) throw new Error('a rule may only answer a question it recognises (answer), never press keys on its own');
+      id = Number(id);
+      await notParked([id]);
+      const now = await meantFor(id, { expect, shell, jid, run });
+      now.check(false);
+      now.r.p.write((keys || []).map(keyBytes).join(''));
+      return { sent: true };
+    },
+    // Press the key for one choice, only if the screen still shows the very question that was read (excerpt).
+    async answer(id, { key, excerpt, by, jid, run } = {}) {
+      const rule = origin(by);
+      id = Number(id);
+      const r = rec(id);
+      await notParked([id]);
+      if (rule) await needNotice();
+      let now = null;
+      let asking = 0; // the report that was standing when the screen was read
+      const look = async () => {
+        now = await liveIn(id); // first: it takes a moment, and the screen must be the last thing looked at
+        await stillChosen(id, now, { jid, run });
+        const screen = String(((await ask(r.wc, 'read', { id, lines: 200 })) || {}).text || '');
+        asking = blockedNow(r) ? r.proto.at : 0;
+        return now.agent && asking ? questions.fromScreen(now.agent, screen) : null;
+      };
+      const press = (n) => {
+        if (procOf(r) !== now.proc || !blockedNow(r) || r.proto.at !== asking) throw new Error(`pane ${id}: the question changed just now; ${n === 'enter' ? 'Enter was not pressed' : 'nothing more was pressed'}. Open the tile.`);
+        r.p.write(keyBytes(n));
+      };
+      const q = await look();
+      if (!q || q.excerpt !== excerpt) throw new Error(`pane ${id} no longer shows that question; nothing was pressed. Open the tile.`);
+      if (rule && !q.exact) throw new Error('this question does not say exactly what it asks, so a rule may not answer it');
+      const choice = q.choices.find((c) => c.key === key);
+      if (!choice) throw new Error('that is not one of the choices');
+      // one answer per question: a second press would land in whatever comes next (set before the first write)
+      // (the highlight marker is left out: moving it does not make it a new question)
+      const stamp = `${r.proto.at}\n${q.excerpt.replace(/^\s*[\u276f\u203a>]/gm, ' ').replace(/\s+/g, ' ')}`;
+      if (r.answered === stamp) throw new Error(`pane ${id}: that question has just been answered; nothing was pressed`);
+      r.answered = stamp;
+      const names = key.split(' '); // "down enter": move the highlight, then Enter
+      if (names.length > 1) {
+        for (const n of names.slice(0, -1)) { press(n); await sleep(120); }
+        await sleep(250);
+        // Enter takes whatever is highlighted: press it only once the screen shows the highlight on the chosen answer
+        const again = await look();
+        const there = again && again.choices.find((c) => c.label === choice.label);
+        if (!there || there.key !== names[names.length - 1]) {
+          r.answered = ''; // nothing was answered: it may be tried again
+          throw new Error(`pane ${id}: the highlight did not move as expected, so Enter was not pressed. Open the tile.`);
+        }
+      }
+      press(names[names.length - 1]);
+      return { pressed: key };
+    },
+  };
+
+  // A module's CLI operation acting for a pane: the CLI's own operations, so consent applies.
+  const drive = (op, args, from, alive = () => true) => {
+    if (!['send', 'key', 'read'].includes(op)) throw new Error(`modules may only send, key or read, not "${op}"`);
+    if (!from) throw new Error(NO_CRED);
+    return ops[op](args, from, alive);
   };
 
   async function waitOld(id, a, deadline, alive) {
@@ -1302,9 +1679,16 @@ function start(ctx) {
         const st = fs.lstatSync(file);
         if (!st.isFile() || st.size > 400000) { fs.unlinkSync(file); continue; }
         const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+        // The shared folder is read by every Runcom of this user, so a file in it with no credential is only for the
+        // copy that runs on the default data folder (what a program that knows nothing about its Runcom means). Any
+        // other copy (a test, a hidden run) takes from it only a message carrying a reply token it issued itself, and
+        // leaves everything else alone, untouched and not cleared.
+        if (!file.startsWith(ownDrop + path.sep) && !m.cred && ctx.sharedDrop === false && !knowsToken(m.token)) continue;
         // In the shared folder, a credential this Runcom doesn't know belongs to another Runcom: leave the file for
         // it (it is cleared after a minute if nobody takes it). In our own subfolder it is ours either way.
         if (m.cred && !whoIs(m.cred) && !file.startsWith(ownDrop + path.sep)) throw new Error('not ours');
+        // A reply token this Runcom did not issue belongs to another one: leave the message for it (cleared after a minute).
+        if (!m.cred && m.token && !knowsToken(m.token) && !file.startsWith(ownDrop + path.sep)) throw new Error('not ours');
         // A file can't show which process wrote it, so a message left this way is always UNVERIFIED (the credential,
         // if any, still names the sender's pane and keeps it in the right Runcom, see above).
         await ops.msg({ target: String(m.to), text: String(m.text), from: whoIs(m.cred) || m.from, token: m.token, route: 'file' }, 0);
@@ -1331,7 +1715,9 @@ function start(ctx) {
       let res;
       try {
         const req = JSON.parse(data.slice(0, i));
-        if (!ops[req.op]) throw new Error(`unknown command "${req.op}"`);
+        // a module's own operation ("feature:<module>.<verb>") goes through the same credential and notice checks
+        const feature = !Object.prototype.hasOwnProperty.call(ops, req.op) && ctx.features ? ctx.features.op(String(req.op)) : null;
+        if (!ops[req.op] && !feature) throw new Error(`unknown command "${req.op}"`);
         let caller = whoIs(req.cred); // req.from is only what the caller claims, and is not used as its identity
         let args = { ...(req.args || {}) };
         delete args.route; // set by Runcom only (a message that arrived as a file)
@@ -1358,8 +1744,8 @@ function start(ctx) {
           }
         }
         if (!caller && !OPEN_OPS.has(req.op)) throw new Error(NO_CRED);
-        if (!NOTICE_FREE.has(req.op) && !(ctx.notice && await ctx.notice.require())) throw new Error(ctx.notice && ctx.notice.holdLeft && ctx.notice.holdLeft() > 0 ? noticeHeld(ctx.notice.holdLeft()) : NOTICE_REFUSED);
-        res = { ok: true, ...(await ops[req.op](args, caller, () => !c.destroyed)) };
+        if (!NOTICE_FREE.has(req.op) && !(feature && feature.free) && !(ctx.notice && await ctx.notice.require())) throw new Error(ctx.notice && ctx.notice.holdLeft && ctx.notice.holdLeft() > 0 ? noticeHeld(ctx.notice.holdLeft()) : NOTICE_REFUSED);
+        res = { ok: true, ...(await (feature ? feature.run : ops[req.op])(args, caller, () => !c.destroyed)) };
       } catch (err) { res = { ok: false, error: err.message || String(err) }; }
       if (!c.destroyed) c.end(JSON.stringify(res) + '\n');
     });
@@ -1379,7 +1765,7 @@ function start(ctx) {
   server.listen(ctx.sockPath, () => { try { fs.chmodSync(ctx.sockPath, 0o600); } catch {} });
   process.umask(mask);
   server.on('error', (err) => console.error('control server:', err.message));
-  return { journal: { snapshot: journalSnapshot, restore: restoreJournal, dismiss: (jid) => carried.delete(jid), pending: () => [...carried.keys()] }, close() { clearInterval(dropTimer); try { server.close(); } catch {} try { fs.unlinkSync(ctx.sockPath); } catch {} try { fs.rmSync(ownDrop, { recursive: true, force: true }); } catch {} } };
+  return { person, drive, journal: { snapshot: journalSnapshot, restore: restoreJournal, dismiss: (jid) => carried.delete(jid), pending: () => [...carried.keys()] }, close() { clearInterval(dropTimer); try { server.close(); } catch {} try { fs.unlinkSync(ctx.sockPath); } catch {} try { fs.rmSync(ownDrop, { recursive: true, force: true }); } catch {} } };
 }
 
 // The shared drop folder, or (given a Runcom's socket path) that Runcom's own subfolder in it.

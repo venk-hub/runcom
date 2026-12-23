@@ -1,0 +1,28 @@
+{
+  "about": "Process names and command lines as the control server sees them (the pane's process name, and its foreground command line). 'real' entries were read from a hidden Runcom instance with the real programs started in it, or from the process list, on 20 Dec 2026 (macOS 26, Claude Code 2.1.353, Codex 0.179.0). Home folders are written /Users/x. The others are forms the recogniser must also accept.",
+  "cases": [
+    { "agent": "claude", "process": "claude.exe", "cmd": "claude --model sonnet", "real": true, "source": "runcom list in a hidden instance, `claude --model sonnet` started in a pane (RUNNING column: claude.exe)" },
+    { "agent": "claude", "process": "claude.exe", "cmd": "", "real": true, "source": "the same pane before the 3-second poll has read its command line" },
+    { "agent": "claude", "process": "claude.exe", "cmd": "claude --model sonnet --permission-mode default", "real": true, "source": "a second real Claude pane" },
+    { "agent": "claude", "process": "claude", "cmd": "claude --dangerously-skip-permissions", "real": true, "source": "ps -axo command, a real Claude Code process" },
+    { "agent": "claude", "process": "claude", "cmd": "claude --resume", "real": true, "source": "ps -axo command, a real Claude Code process" },
+    { "agent": "claude", "process": "claude.exe", "cmd": "/Users/x/.npm-global/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe", "real": true, "source": "readlink of the claude command on this Mac" },
+    { "agent": "claude", "process": "node", "cmd": "node /Users/x/.npm-global/lib/node_modules/@anthropic-ai/claude-code/cli.js", "real": false, "source": "the form journal.js documents for older npm installs" },
+    { "agent": "claude", "process": "claude-2.1.353", "cmd": "", "real": false, "source": "a versioned binary" },
+    { "agent": "claude", "process": "2.1.353", "cmd": "/Users/x/.local/share/claude/versions/2.1.353 --model sonnet", "real": false, "source": "a versioned path with no program name in it" },
+    { "agent": "claude", "process": "bash", "cmd": "bash /Users/x/bin/claude-wrapper.sh --model sonnet", "real": false, "source": "a wrapper script" },
+    { "agent": "claude", "process": "env", "cmd": "env CLAUDE_CODE_X=1 claude", "real": false, "source": "env as a wrapper" },
+    { "agent": "codex", "process": "codex", "cmd": "/Users/x/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex -s workspace-write -a never", "real": true, "source": "ps -o command of a Codex started by runcom start (RUNNING column: codex)" },
+    { "agent": "codex", "process": "codex", "cmd": "", "real": true, "source": "runcom list RUNNING column" },
+    { "agent": "codex", "process": "codex", "cmd": "/Users/x/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/bin/codex --yolo", "real": true, "source": "ps -axo command, a real Codex" },
+    { "agent": "codex", "process": "node", "cmd": "node /Users/x/.npm-global/lib/node_modules/@openai/codex/bin/codex.js", "real": false, "source": "the launcher script (the npm bin links to codex.js)" },
+    { "agent": "codex", "process": "codex-aarch64-apple-darwin", "cmd": "", "real": false, "source": "a platform-suffixed binary" },
+    { "agent": "", "process": "zsh", "cmd": "", "real": true, "source": "a shell" },
+    { "agent": "", "process": "vim", "cmd": "vim /home/me/notes/claude/todo", "real": false, "source": "a program that only mentions the word" },
+    { "agent": "", "process": "less", "cmd": "less claude.log", "real": false, "source": "same" },
+    { "agent": "", "process": "node", "cmd": "node server.js", "real": false, "source": "an unrelated node program" },
+    { "agent": "", "process": "ssh", "cmd": "ssh claude-box", "real": false, "source": "a host named after the agent" },
+    { "agent": "", "process": "git", "cmd": "git commit -m codex", "real": false, "source": "a word in an argument" },
+    { "agent": "", "process": "claudette", "cmd": "", "real": false, "source": "a different program" }
+  ]
+}

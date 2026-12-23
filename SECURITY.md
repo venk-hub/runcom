@@ -22,7 +22,7 @@ README section [Security: who can drive your panes](README.md#security-who-can-d
 that is fenced. Anything that gets around those fences is a vulnerability. For example:
 
 - **Driving a pane without consent.** A program types into, reads, runs commands in or closes a pane it did not
-  create, without you having allowed it in the dialog.
+  create, without you having allowed it in the dialog or switched the questions off (below).
 - **Acting as another pane.** A program is treated as a pane it is not running in, even if it presents that
   pane's credential, or its message is shown as **(verified)** when it should be **(UNVERIFIED)**. Runcom accepts
   a pane's credential only from that pane's shell or a program started under it, and checks this for every call.
@@ -36,7 +36,11 @@ that is fenced. Anything that gets around those fences is a vulnerability. For e
 - **Content escaping a pane.** Text printed in a pane (escape sequences, links) makes Runcom run something,
   open a page inside the app, or type into another pane.
 - **A restored or saved command running by itself.** Commands from session restore, `runcom rerun`, and saved
-  tabs and projects are typed at the prompt and never run by themselves; a way to make one run is a vulnerability.
+  tabs and projects are typed at the prompt and do not run by themselves. The exceptions are **Resume** (all
+  of them, one row, or a tile's resume chip), which runs the resume command where Runcom knows the conversation
+  exactly, and waking a parked tile (by you, or by the tile that opened it, with `runcom wake`), which runs that
+  conversation's resume command. A way to make
+  anything else run is a vulnerability.
 - **Secrets on disk.** Command lines that look like they hold a secret are saved by program name only; a case
   where a secret ends up in the saved session or a saved tab is worth reporting.
 
@@ -66,20 +70,45 @@ that is fenced. Anything that gets around those fences is a vulnerability. For e
   messages arrive **(UNVERIFIED)**; Runcom records it in its log.
 - **What you allowed.** An agent you allowed to control a pane can act as that pane, with its messages, the
   panes it created and everything it is allowed to control.
+- **The questions can be switched off, by you only.** "Agents may use any tile in this project without asking"
+  (View menu, or the third button of the question) lets any program in a tile of that project read and type into
+  the other tiles there; "Never ask" does the same for every tile. Both are off unless you switch them on. In the
+  signed app the saved setting is sealed with a Keychain key, so a program cannot switch it on by writing the file.
+  The seal has limits: a program that kept a copy of the file from when the switch was on can put it back, and it
+  reads as on at the next launch (the mark in the toolbar shows it); a program that can change the app, or get at
+  its key by running as the app, is outside what this protects against.
+  The switch belongs to one open project: closing it ends the switch, and a new project with the same name and folder
+  asks. The saved session is a plain file, so after a restart the switch holds only if the saved entry of its window (every
+  project and tab in it, in order) is unchanged from what Runcom last saved, checked against the sealed setting; after
+  any edit Runcom asks again. A project that is given extra tabs on restore (a window saves more projects than are
+  brought back) also asks again. A tile you move out of a switched-on project can undo that move, back in, without
+  being asked (`runcom move --undo` or `--redo`); close the tile or switch the setting off to prevent it. Not covered: a program that puts back older copies of both files, or that changes
+  which conversation a "resume" button reopens (that list is a plain file too; you press the button).
 - **Windows and tabs are not a security boundary.** Every window of one Runcom works the same way.
 - **What every pane can see without asking.** `runcom list`, `tabs`, `projects` and `wait` show any program in
   a Runcom pane every pane's program name, folder, reported status and the last instruction it was given.
-  Reading a pane's screen needs your approval; this summary does not.
+  Reading a pane's screen needs your approval (unless you switched the questions off); this summary does not.
 - **A pane's status is what is printed in it.** The status badge, the answer of `runcom wait` and Runcom's
   notifications come from text printed in that pane, by its program or by anything it displays. Runcom does not
   verify them.
 - **An agent's own commands.** An agent in a pane can run any command your account can, without going through
   Runcom.
+- **Project files that steer agents.** `RUNCOM.md`, `CLAUDE.md` and `AGENTS.md` are read by agents and can be
+  changed by anything that can write in the folder. Runcom asks before telling agents to read a `RUNCOM.md` that
+  came with a folder, but does not ask again about later changes, such as those from `git pull`.
+- **Previews of project files.** The file viewer and the previews show files from your projects inside Runcom with
+  scripts off. **Open in your browser** and **Open in default app** hand the file to another program, where its
+  scripts can run.
+- **Secrets in kept reports are masked by pattern only.** The brief's record (`features/brief.json`, readable only by
+  your account) keeps short reports from agents. A secret with no keyword or known prefix is not recognised and is
+  kept there as written.
 - **Prompt injection through panes.** Text printed by one program that persuades an agent in another pane to do
   something harmful is a real risk with any tool of this kind. Reports and ideas are welcome, but many cases
   cannot be fixed in Runcom alone.
 
 ## Downloads
 
-Releases are not yet signed or notarized by Apple. Download only from the
-[Releases page](https://github.com/venk-hub/runcom/releases) of this repository.
+Releases are signed with a Developer ID and notarized by Apple, which is an automated check for known malware and
+not a review of what the app does. Download only from the
+[Releases page](https://github.com/venk-hub/runcom/releases) of this repository, and check the file against
+`SHA256SUMS`.

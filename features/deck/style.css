@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Module "deck". All Runcom colors come from the shared appearance tokens. */
+.ft-mod-deck.ft-overlay { background: color-mix(in srgb, var(--bg0) 66%, transparent); }
+.ft-mod-deck > .ft-body { position: relative; width: min(640px, 92vw); max-height: 82vh; overflow: auto; padding: 22px; background: var(--bg1); border: 2px solid var(--amber); border-radius: 10px; box-shadow: 0 12px 40px color-mix(in srgb, var(--bg0) 60%, transparent); color: var(--fg); font-family: ui-monospace, monospace; outline: 2px solid var(--neon); outline-offset: 2px; }
+.ft-deck-card { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; }
+.ft-deck-context { color: var(--fg); font-size: 12px; overflow-wrap: anywhere; }
+.ft-deck-count { color: var(--strong); font-size: 12px; }
+.ft-deck-title { grid-column: 1 / -1; margin: 4px 0; color: var(--strong); font-size: 18px; }
+.ft-deck-box { grid-column: 1 / -1; max-height: 44vh; overflow: auto; margin: 0; padding: 12px; color: var(--fg); background: var(--bg0); border: 1px solid var(--edge); white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.ft-deck-choices { grid-column: 1 / -1; display: grid; gap: 7px; }
+.ft-deck-button.ft-deck-choice { width: 100%; text-align: left; }
+.ft-deck-choice { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 6px; }
+.ft-deck-choice.is-selected { border: 2px solid var(--neon); padding: 7px 9px; }
+.ft-mod-deck .ft-deck-choice kbd, .ft-mod-deck .ft-deck-footer kbd { min-width: 1.6em; padding: 1px 5px; color: var(--bg0); background: var(--amber); border: 1px solid var(--amber); border-radius: 4px; text-align: center; font: inherit; }
+.ft-deck-tag { color: var(--amber); font-size: 12px; }
+.ft-deck-message, .ft-deck-status { grid-column: 1 / -1; color: var(--fg); margin: 2px 0; }
+.ft-deck-failed { color: var(--red); }
+.ft-deck-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line2); }
+.ft-deck-button { padding: 6px 10px; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 5px; font: inherit; cursor: pointer; }
+.ft-deck-button:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }
+.ft-deck-hint, .ft-deck-footer { grid-column: 1 / -1; margin: 0; color: var(--fg); font-size: 12px; }
+@media (max-width: 560px) { .ft-mod-deck > .ft-body { padding: 14px; } .ft-deck-card { gap: 8px; } }
+@media (max-height: 600px) { .ft-mod-deck > .ft-body { padding: 12px; } .ft-deck-card { gap: 5px 12px; } .ft-deck-box { max-height: 18vh; padding: 6px 10px; } .ft-deck-title { margin: 0; font-size: 15px; } .ft-mod-deck .ft-deck-choice { padding-top: 3px; padding-bottom: 3px; } .ft-deck-actions { padding-top: 5px; } }
+.ft-pill.ft-mod-deck { color: var(--bg0); background: var(--amber); border-color: var(--amber); }

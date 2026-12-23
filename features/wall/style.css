@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Team wall. It looks like the Overview and the tiles: 1px edges, 4px corners, the app's face and accent.
+   Colours come only from the appearance's variables. Sizes come from layout.js
+   (--wall-cols, --wall-card-h, --wall-word, --wall-name, --wall-line, all with px except cols);
+   the spacing numbers here mirror METRICS in layout.js. */
+/* cover the window under the toolbar, status line included (the wall has its own count): no strip of tiles shows.
+   The top follows each appearance's toolbar height. */
+.ft-surface.ft-full.ft-mod-wall { inset: 38px 0 0 0; background: var(--bg0); }
+html.ui-void .ft-surface.ft-full.ft-mod-wall { top: 40px; }
+html.ui-hud .ft-surface.ft-full.ft-mod-wall { top: 44px; }
+html.ui-aurora .ft-surface.ft-full.ft-mod-wall { top: 42px; } /* 4px higher: the focused tile glows above itself */
+.ft-mod-wall > .ft-body {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 8px 12px 12px; border: 0;
+  font-family: var(--mono);
+}
+
+.wall-head { flex: none; display: flex; align-items: baseline; gap: 24px; padding: 0 8px 4px; white-space: nowrap; overflow: hidden; }
+.wall-title { flex: none; color: var(--strong); font-size: clamp(16px, 1.6vw, 34px); font-weight: 700; }
+.wall-count { flex: none; color: var(--fg); font-size: clamp(16px, 1.6vw, 34px); font-weight: 700; }
+/* the accent only when something does need the person */
+.wall-count[data-needs]:not([data-needs="0"]) { color: var(--amber); }
+.wall-keys { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); font-size: clamp(12px, 0.9vw, 18px); }
+/* the app's boxed key label (.fr-card kbd in style.css) */
+.ft-mod-wall .wall-keys kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 1.9em; height: 1.75em; padding: 0 0.45em;
+  border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; font: 1em var(--mono); color: var(--fg); background: var(--bg2); }
+
+.wall-grid {
+  flex: 1; min-height: 0; min-width: 0; overflow: hidden; padding: 8px;
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(var(--wall-cols, 1), minmax(0, 1fr));
+  grid-auto-rows: var(--wall-card-h, 120px);
+  align-content: safe center;
+}
+.wall-grid.wall-scroll { overflow-y: auto; scroll-padding: 8px; }
+/* anything that is not a card (the empty message) */
+.wall-grid > :not(.wall-card) { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--fg); font-size: clamp(18px, 2vw, 36px); }
+.wall-grid:not(:has(.wall-card)) { grid-auto-rows: auto; }
+
+.wall-card {
+  --state: var(--dim);
+  display: grid; min-width: 0; min-height: 0; overflow: hidden; margin: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "state state" "who age" "line line";
+  align-content: center; column-gap: 0;
+  padding: calc(var(--wall-word, 30px) * 0.12) calc(var(--wall-word, 30px) * 0.3);
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg1); color: var(--fg);
+  font: inherit; text-align: left; letter-spacing: 0; text-transform: none; cursor: pointer;
+  transition: background-color .12s, border-color .12s, box-shadow .12s;
+}
+.wall-card:hover { border-color: var(--edge); }
+.wall-card:focus { outline: none; }
+.wall-card:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+.wall-state { grid-area: state; display: flex; align-items: center; gap: calc(var(--wall-word, 30px) * 0.35); color: var(--state);
+  font-size: var(--wall-word, 30px); line-height: 1.1; font-weight: 700; white-space: nowrap; }
+.wall-shape { flex: none; width: 1em; text-align: center; }
+.wall-word { flex: none; }
+.wall-who { grid-area: who; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--strong); font-size: var(--wall-name, 20px); line-height: 1.2; font-weight: 600; }
+.wall-age { grid-area: age; align-self: center; white-space: nowrap; color: var(--fg); font-size: max(11px, calc(var(--wall-name, 20px) * 0.7)); padding-left: 0.6em; }
+.wall-line { grid-area: line; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--fg); font-size: var(--wall-line, 14px); line-height: 1.25; }
+.wall-noline .wall-line { display: none; }
+/* one to three tiles: centred, so a very wide card does not read as half empty */
+.wall-grid:not(:has(> :nth-child(4))) .wall-card { grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto minmax(0, 1fr);
+  grid-template-areas: "state state state state" ". who age ." "line line line line"; }
+.wall-grid:not(:has(> :nth-child(4))) :is(.wall-state, .wall-line) { justify-content: center; text-align: center; }
+
+/* state: word and shape say it; colour and border only repeat it */
+.wall-card[data-state="needs"] { --state: var(--amber); border-color: var(--amber); background: color-mix(in srgb, var(--amber) 16%, var(--bg1)); }
+/* rang for the person: amber word and edge, no fill, so it is not mistaken for NEEDS YOU */
+.wall-card[data-state="bell"] { --state: var(--amber); border-color: var(--amber); }
+.wall-card[data-state="failed"] { --state: var(--red); border-color: var(--red); }
+.wall-card[data-state="working"] { --state: var(--cyan); }
+.wall-card[data-state="done"] { --state: var(--neon); }
+.wall-card[data-state="unknown"] { --state: var(--fg); border-style: dashed; border-color: var(--edge); }
+
+/* selection: the app's selected row (edge on --bg2) and its current mark (inset --neon), wide enough to see across the room */
+.wall-card[aria-selected="true"] { border-color: var(--edge); background: var(--bg2);
+  box-shadow: inset max(6px, calc(var(--wall-word, 30px) * 0.22)) 0 0 var(--neon), inset 0 0 0 2px var(--neon); }
+.wall-card[aria-selected="true"][data-state="needs"] { background: color-mix(in srgb, var(--amber) 16%, var(--bg2)); }
+
+/* square where the appearance is square */
+html.ui-blueprint .wall-card, html.ui-blueprint .ft-mod-wall .wall-keys kbd { border-radius: 0; }
+@media (prefers-reduced-motion: reduce) { .wall-card { transition: none; } }
+
+@media (max-width: 900px) { .wall-keys { display: none; } }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-const { app, BrowserWindow, ipcMain, Menu, shell, clipboard, nativeImage, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, shell, clipboard, nativeImage, dialog, Notification, safeStorage } = require('electron');
+const { createTrust } = require('./trust');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -7,6 +8,7 @@ const os = require('os');
 const pty = require('node-pty');
 const control = require('./control');
 const jr = require('./journal');
+const featureHost = require('./features/host');
 
 const SELFTEST = process.argv.includes('--selftest');
 // GRIDTERM_HIDDEN=1 (development copies only; ignored in packaged builds): an instance that never shows or focuses
@@ -124,22 +126,41 @@ function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch { return 
 let ptysEnding = false;
 function endAllPtys(deadline = 2000) {
   ptysEnding = true;
-  for (const p of live.keys()) { try { p.kill(); } catch {} }
+  const shellsNow = [...live.keys()];
   ptys.clear();
   panes.clear();
   const settled = (ms) => Promise.race([Promise.all([...live.values()]), new Promise((r) => setTimeout(r, ms))]);
-  return settled(deadline).then(() => {
-    if (!live.size) return 0;
+  return (async () => {
+    const found = await tileProcesses(shellsNow.map((p) => p.pid));
+    for (const p of shellsNow) { try { p.kill(); } catch {} }
+    await settled(deadline);
     for (const p of live.keys()) { try { p.kill('SIGKILL'); } catch {} }
-    return settled(1000).then(() => live.size);
-  });
+    await Promise.all([reap(found, 300), ...reaping]);
+    if (live.size) await settled(1000);
+    return live.size;
+  })();
+}
+
+// Why a shell did not start. node-pty only says "posix_spawnp failed" when macOS has no terminal left (511 in all,
+// shared by every app), so ask for the two a spawn needs and see. GRIDTERM_PTY_LIMIT (hidden test copies only): behave
+// as if the machine ran out after that many shells, without using them up.
+const PTY_LIMIT = HIDDEN ? Number(process.env.GRIDTERM_PTY_LIMIT) || 0 : 0;
+const NO_PTYS = 'this Mac has no free terminals: close some tiles or quit other terminal apps';
+function ptysExhausted() {
+  const fds = [];
+  try { for (let i = 0; i < 2; i++) fds.push(fs.openSync('/dev/ptmx', 'r+')); return false; }
+  catch (e) { return e.code !== 'EMFILE' && e.code !== 'ENOENT'; }
+  finally { fds.forEach((fd) => fs.closeSync(fd)); }
 }
 
 // ---------- IPC ----------
 ipcMain.handle('pty:create', (e, { cols, rows, cwd, wantId }) => {
   // Once the quit is ending the shells, no new one starts (it would be missing from the wait in endAllPtys).
   if (ptysEnding) throw new Error('Runcom is quitting');
-  const { id, p } = spawnPty(cols, rows, cwd, wantId);
+  if (PTY_LIMIT && ptys.size >= PTY_LIMIT) throw new Error(NO_PTYS);
+  let made;
+  try { made = spawnPty(cols, rows, cwd, wantId); } catch (err) { throw ptysExhausted() ? new Error(NO_PTYS) : err; }
+  const { id, p } = made;
   const wc = e.sender;
   const rec = { p, wc, lastOut: Date.now(), taps: new Set() };
   panes.set(id, rec);
@@ -165,9 +186,57 @@ ipcMain.on('pty:resize', (_e, id, cols, rows) => {
   const p = ptys.get(id);
   if (p && cols > 0 && rows > 0) { try { p.resize(cols, rows); } catch {} }
 });
+// What runs on a tile's terminal or was started from its shell, whatever it does with a hang-up (nohup, trap '' HUP,
+// disown). Read BEFORE the terminal is closed: afterwards an orphan has neither a terminal nor a parent to know it by.
+// A program that made its own session (a tmux server, a daemon) is on neither list and is left alone.
+const psRows = () => new Promise((resolve) => execFile('/bin/ps', ['-axo', 'pid=,ppid=,tty=,lstart='], { timeout: 3000, maxBuffer: 16 << 20, env: { ...process.env, LC_ALL: 'C' } }, (_err, out) => {
+  resolve(String(out || '').split('\n').map((l) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), tty: m[3], started: m[4] })));
+}));
+async function tileProcesses(shellPids) {
+  const rows = await psRows();
+  const by = new Map(rows.map((r) => [r.pid, r]));
+  const ttys = new Set(shellPids.map((id) => (by.get(id) || {}).tty).filter((t) => t && t !== '??'));
+  const under = (r) => { for (let x = r, i = 0; x && i < 64; x = by.get(x.ppid), i++) if (shellPids.includes(x.pid)) return true; return false; };
+  return rows.filter((r) => r.pid > 1 && r.pid !== process.pid && (ttys.has(r.tty) || under(r)));
+}
+// Those still running (the same process: a pid can be used again) get the signal. Resolves to them.
+async function signalLeft(found, signal) {
+  if (!found.length) return [];
+  const now = new Map((await psRows()).map((r) => [r.pid, r.started]));
+  const left = found.filter((r) => now.get(r.pid) === r.started);
+  for (const r of left) { try { process.kill(r.pid, signal); } catch {} }
+  return left;
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function reap(found, grace) {
+  if (!found.length) return;
+  await pause(grace);
+  if (!(await signalLeft(found, 'SIGTERM')).length) return;
+  await pause(grace);
+  await signalLeft(found, 'SIGKILL');
+}
+
+// A closed tile gives its terminal back now and ends what it started: note its processes, close our end (which hangs
+// up the line), then end whatever is still there. Tiles closed together share one look at the process list.
+let closing = [];
+const reaping = new Set(); // the quit waits for these
+function endPty(p) {
+  closing.push(p);
+  if (closing.length > 1) return;
+  const job = (async () => {
+    await new Promise((r) => setImmediate(r));
+    const batch = closing;
+    closing = [];
+    const found = await tileProcesses(batch.filter((x) => live.has(x)).map((x) => x.pid));
+    for (const x of batch) { try { x.destroy(); } catch {} }
+    await reap(found, 1000);
+  })().catch((e) => console.error('closing a tile:', e && e.message));
+  reaping.add(job);
+  job.finally(() => reaping.delete(job));
+}
 ipcMain.on('pty:kill', (_e, id) => {
   const p = ptys.get(id);
-  if (p) { try { p.kill(); } catch {} ptys.delete(id); panes.delete(id); }
+  if (p) { endPty(p); ptys.delete(id); panes.delete(id); }
 });
 
 // The shell's current folder (what `pwd` would print), read from the OS.
@@ -247,7 +316,7 @@ async function panesInfo(wc) {
     const fg = sh && sh.tpgid > 0 && sh.tpgid !== r.p.pid ? procs.get(sh.tpgid) : null;
     const cwd = cwds.get(r.p.pid) || '';
     const cmd = fg ? shortCommand(fg.args) : '';
-    out[id] = { cwd, branch: cwd ? gitBranch(cwd) : '', busy: !!fg, cmd };
+    out[id] = { cwd, branch: cwd ? gitBranch(cwd) : '', busy: !!fg, cmd, run: fg ? sh.tpgid : 0 }; // run: which program it is, not just its name
     r.busy = !!fg;
     r.cmd = cmd;
   }
@@ -332,7 +401,8 @@ function writeSession() {
 }
 ipcMain.handle('session:load', (e) => {
   const s = !NO_SESSION && winSessions.get(e.sender.id);
-  return s ? s.snap : null;
+  if (!s) return null;
+  return trustStore ? trustStore.check(s.snap, [...winSessions.values()].map((x) => x.snap)) : s.snap; // trust.js
 });
 ipcMain.on('session:save', (e, snap) => {
   if (NO_SESSION || e.sender.isDestroyed()) return;
@@ -340,6 +410,7 @@ ipcMain.on('session:save', (e, snap) => {
   if (!s) return; // a late save from a window that has been closed
   s.snap = snap && typeof snap === 'object' ? snap : null;
   writeSession();
+  if (trustStore) trustStore.record([...winSessions.values()].map((x) => x.snap));
   journalSoon();
 });
 
@@ -869,6 +940,7 @@ ipcMain.handle('demo:create', async () => {
     const dst = await freeName(HIDDEN ? app.getPath('userData') : os.homedir(), 'Runcom Demo', true); // a hidden run never writes into the real home
     await fs.promises.cp(path.join(__dirname, 'assets', 'demo'), dst, CP);
     await fs.promises.chmod(path.join(dst, 'demo-agent'), 0o755).catch(() => {});
+    require('./bin/init').setUp(dst); // the demo folder comes set up: no card, and the agent knows
     return { ok: true, path: dst };
   } catch (err) { return { ok: false, error: why(err) }; }
 });
@@ -1005,6 +1077,7 @@ function buildMenu() {
         { label: 'Open Saved Project…', click: send('open-saved-project') },
         { type: 'separator' },
         { label: 'Rename Project…', click: send('rename-project') },
+        { label: 'Set Up for Agents…', click: send('setup.open') },
         { label: 'Colour', submenu: ['neon', 'cyan', 'purple', 'yellow', 'red', 'blue', 'pink'].map((c, i) => ({ label: c, click: send(`project-accent-${i + 1}`) })) },
         { label: 'Save Project As…', click: send('save-project') },
         { type: 'separator' },
@@ -1052,6 +1125,9 @@ function buildMenu() {
         { label: 'Focus Up', accelerator: 'CmdOrCtrl+Alt+Up', click: send('focus-up') },
         { label: 'Focus Down', accelerator: 'CmdOrCtrl+Alt+Down', click: send('focus-down') },
         { type: 'separator' },
+        { label: 'Agents May Use Any Tile in This Project Without Asking', type: 'checkbox', checked: !!(trustStore && trustHere() && trustStore.has(trustHere())), click: () => trustSwitch(false) },
+        { label: 'Never Ask Before Agents Use Tiles (All Projects)', type: 'checkbox', checked: !!(trustStore && trustStore.all()), click: () => trustSwitch(true) },
+        { type: 'separator' },
         { label: 'Appearance', submenu: APPEARANCE_IDS.map((k) => ({ label: `${appearanceSpec(k).name}${k === DEFAULT_APPEARANCE ? ' (default)' : ''}`, type: 'radio', checked: appearance() === k, click: () => setAppearance(k) })) }, // appearances/README.md
         { label: 'Next Color Theme', accelerator: 'CmdOrCtrl+Shift+T', click: send('next-theme'), visible: appearance() === 'classic' }, // themes are Classic's
         { label: 'Bigger Text', accelerator: 'CmdOrCtrl+=', click: send('font+') },
@@ -1094,7 +1170,7 @@ function createWindow(snap) {
   winSessions.set(wcId, { order: ++sessionOrder, snap: snap || null });
   if (journalPrev && snap) journalWaiting.add(wcId); // the journal waits for this window to restore its panes
   w.loadFile(path.join(__dirname, 'index.html'), { query: { ...(process.env.GRIDTERM_PANES ? { panes: process.env.GRIDTERM_PANES } : {}), home: os.homedir(), dev: app.isPackaged ? '0' : '1', ui: appearance(), ...(freshProfile ? { fresh: '1' } : {}) } }); // ?panes= only when asked for (tests); without it a first run shows the welcome card
-  w.on('focus', () => { win = w; });
+  w.on('focus', () => { win = w; buildMenu(); }); // the View menu's tick is this window's project
   // Closing the window (or quitting) ends every program in it, so ask first if any pane has one running.
   // What is running is looked up afresh: the 3-second poll may not have seen a program started a moment ago.
   w.on('close', (e) => {
@@ -1129,7 +1205,7 @@ function createWindow(snap) {
   // a crash the window reloads and comes back from its saved session.
   // upTo: only panes with an id up to this one (the panes of the page that has just been replaced).
   const endPanes = (upTo = Infinity) => {
-    for (const [id, r] of [...panes]) if (r.wc === wc && id <= upTo) { try { r.p.kill(); } catch {} ptys.delete(id); panes.delete(id); }
+    for (const [id, r] of [...panes]) if (r.wc === wc && id <= upTo) { endPty(r.p); ptys.delete(id); panes.delete(id); }
   };
   // Only a navigation that really happens replaces the page. One that is refused (see will-navigate below) still
   // fires did-start-navigation, and in Electron 45 before will-navigate, so nothing is ended there: it only notes
@@ -1281,6 +1357,39 @@ function runSelftest() {
   }
 }
 
+// ---------- "Don't ask" (trust.js): switched on only here, by the person's menu click or the sheet; the window can only switch it off ----------
+let trustStore = null;
+const shownProject = new Map(); // webContents id -> { name, root } of the project on screen
+const trustHere = () => (win && !win.isDestroyed() ? shownProject.get(win.webContents.id) : null);
+function trustChanged() {
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('trust:changed');
+  buildMenu();
+}
+const TRUST_MEANS = (where) => `Any program in any tile ${where} will be able to read and type into the other tiles there, with no question, until you switch this off${where === 'of this project' ? ' or close the project' : ''}.`;
+async function trustSwitch(all) {
+  const project = trustHere();
+  if (!trustStore || (!all && !project)) return buildMenu();
+  const on = all ? !trustStore.all() : !trustStore.has(project);
+  if (on && !HIDDEN && win) {
+    const r = await dialog.showMessageBox(win, { type: 'warning', message: all ? 'Never ask before agents use tiles?' : `Stop asking in \u201c${project.name}\u201d?`, detail: TRUST_MEANS(all ? 'of Runcom' : 'of this project'), buttons: ['Stop asking', 'Cancel'], defaultId: 1, cancelId: 1 });
+    if (r.response !== 0) return buildMenu();
+  }
+  if (all) trustStore.setAll(on); else trustStore.set(project, on);
+}
+ipcMain.handle('trust:state', (e, project) => {
+  const p = project && typeof project.name === 'string' ? { uid: String(project.uid || ''), name: project.name, root: String(project.root || '') } : null;
+  const before = shownProject.get(e.sender.id);
+  if (p) shownProject.set(e.sender.id, p);
+  if (p && (!before || before.uid !== p.uid || before.name !== p.name || before.root !== p.root)) setImmediate(buildMenu);
+  return { all: !!trustStore && trustStore.all(), project: !!trustStore && !!p && trustStore.has(p) };
+});
+ipcMain.on('trust:off', (e) => {
+  const p = shownProject.get(e.sender.id);
+  if (!trustStore) return;
+  if (trustStore.all()) trustStore.setAll(false);
+  if (p && trustStore.has(p)) trustStore.set(p, false);
+});
+
 // The person's answer when one pane wants to drive a pane it did not create (see consent in control.js).
 // q: { message, detail, checkbox }. Resolves to { ok, checked }. Not modal for the app: other panes keep working.
 async function askConsent(wc, q) {
@@ -1296,17 +1405,21 @@ async function askConsent(wc, q) {
       if (q.signal && q.signal.aborted) { console.log('CONSENT withdrawn'); return { ok: false, checked: false }; }
       return { ok: true, checked: false };
     }
+    if (auto === 'always') return { ok: true, checked: false, always: !!q.always };
     return { ok: auto === 'yes', checked: auto === 'yes' && !!q.checkbox };
   }
   if (HIDDEN) return { ok: hiddenAsk(q.message), checked: false };
   const w = (wc && !wc.isDestroyed() && BrowserWindow.fromWebContents(wc)) || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
   if (!w) return { ok: false, checked: false };
   if (!w.isFocused() && process.platform === 'darwin') app.dock.bounce('informational');
-  const r = await dialog.showMessageBox(w, {
+  const sheet = {
     type: 'question', message: q.message, detail: q.detail || '', buttons: Array.isArray(q.buttons) && q.buttons.length === 2 ? q.buttons.map(String) : ['Allow', "Don't Allow"], defaultId: 1, cancelId: 1, // the second button is the safe one: Return and Esc press it
     ...(q.checkbox ? { checkboxLabel: q.checkbox, checkboxChecked: false } : {}),
     ...(q.signal ? { signal: q.signal } : {}), // closes the sheet if the asking command has gone
-  });
+  };
+  if (q.always) sheet.buttons = [...sheet.buttons, String(q.always)]; // third, never the default: allow and stop asking in this project
+  const r = await dialog.showMessageBox(w, sheet);
+  if (q.always && r.response === 2) { return { ok: true, checked: false, always: true }; }
   return { ok: r.response === 0, checked: !!r.checkboxChecked };
 }
 
@@ -1341,7 +1454,11 @@ app.whenReady().then(async () => {
   sockPath = path.join(app.getPath('userData'), `control-${process.pid}.sock`);
   const shellName = path.basename(shellPath());
   try {
-    controlServer = control.start({ sockPath, panes, ask: askRenderer, shellName, cwdOf, consent: askConsent, savedTabs, savedProjects, safeCmd, branchOf: gitBranch, notice, ttyMode });
+    const features = featureHost.init({ ipcMain, panes, askRenderer, userData: () => app.getPath('userData'), windows: () => BrowserWindow.getAllWindows(), control: () => controlServer, previousJournal: () => journalPrev });
+    // sealed with a Keychain key in the signed app; a development copy keeps it as plain text
+    const sealed = app.isPackaged ? { seal: (t) => safeStorage.encryptString(t), unseal: (b) => safeStorage.decryptString(b) } : {};
+    trustStore = createTrust({ file: path.join(app.getPath('userData'), 'trust.json'), ...sealed, onChange: () => setImmediate(trustChanged) });
+    controlServer = control.start({ trust: trustStore, sockPath, panes, ask: askRenderer, shellName, cwdOf, consent: askConsent, savedTabs, savedProjects, safeCmd, branchOf: gitBranch, notice, ttyMode, shortCommand, features, sharedDrop: !process.env.GRIDTERM_USER_DATA && !process.env.GRIDTERM_APP_DATA });
   } catch (err) { console.error('control server:', err.message); sockPath = null; }
   installShim();
   // Every window that was open last time comes back with its own tabs; `w` is the first of them.
@@ -1354,7 +1471,7 @@ app.whenReady().then(async () => {
     if (!process.env.GRIDTERM_JS) setTimeout(() => {
       for (const p of ptys.values()) p.write('echo "hello from $$"\r');
     }, 2500);
-    if (process.env.GRIDTERM_JS) setTimeout(() => w.webContents.executeJavaScript(process.env.GRIDTERM_JS).then((v) => { if (v !== undefined) console.log('JS', v); }).catch((e) => console.log('JSERR', e.message)), 3200);
+    if (process.env.GRIDTERM_JS) runWhenReady(w, () => w.webContents.executeJavaScript(process.env.GRIDTERM_JS).then((v) => { if (v !== undefined) console.log('JS', v); }).catch((e) => console.log('JSERR', e.message)));
     // A window behind others stops painting; keep it painting so the capture is of the current frame.
     w.webContents.setBackgroundThrottling(false);
     setTimeout(async () => {
@@ -1367,6 +1484,27 @@ app.whenReady().then(async () => {
   }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+
+// The test hook's script starts as soon as the window is up and every shell has drawn its prompt, and after 3.2 s at
+// the latest (a first launch with no shells waits that long). A fixed wait cost every test run about 2.5 s.
+function runWhenReady(w, run) {
+  const t0 = Date.now();
+  const ready = "typeof allPanes === 'function' && !!window.features && allPanes().length > 0 && allPanes().every((p) => p.term.buffer.active.cursorX > 0 || p.term.buffer.active.cursorY > 0)";
+  const look = async () => {
+    let ok = false;
+    try { ok = !w.webContents.isLoading() && await w.webContents.executeJavaScript(ready); } catch {}
+    if (ok) return setTimeout(run, 500); // the prompt is there; let the window's first look at its panes finish
+    if (Date.now() - t0 >= 3200) return run();
+    setTimeout(look, 100);
+  };
+  setTimeout(look, 100);
+}
+// A hidden instance exists only for the test that started it. If that process goes away without stopping it (killed
+// at a time limit, crashed), it quits by itself instead of staying for hours.
+if (HIDDEN && !SELFTEST) {
+  const startedBy = process.ppid;
+  setInterval(() => { if (process.ppid !== startedBy) app.quit(); }, 2000).unref();
+}
 
 // Quitting (⌘Q, closing the last window, SIGTERM/SIGINT, the debug hooks) holds the app at will-quit until every
 // shell has ended and its exit has been reported, then quits for real: no pty callback can run during teardown.

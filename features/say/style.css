@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.ft-surface.ft-mod-say { padding: 4vh 12px; box-sizing: border-box; }
+.say-card { width: min(900px, calc(100vw - 40px)); max-height: 84vh; margin: auto; padding: 22px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; overflow: hidden; color: var(--fg); background: var(--bg1); border: 1px solid var(--edge); border-radius: 12px; font-family: var(--mono); }
+.say-card h2,.say-list h2 { margin: 0; color: var(--strong); font-size: 16px; }
+.say-lead,.say-message { color: var(--fg); margin: 0; }
+.say-sentence { resize: vertical; min-height: 92px; padding: 12px; color: var(--fg); background: var(--bg0); border: 1px solid var(--edge); border-radius: 7px; font: inherit; }
+.say-sentence:focus,.say-list:focus { outline: 2px solid var(--neon); outline-offset: 2px; }
+.say-primary { color: var(--bg0); background: var(--neon); border: 1px solid var(--neon); border-radius: 6px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+.say-primary:disabled { opacity: .55; cursor: default; }
+@media (min-width: 900px) { body.say-docked #workspace { padding-right: 340px !important; } }
+.say-list { position: fixed; z-index: 10001; right: 0; top: 44px; bottom: 0; width: 340px; max-width: 90vw; padding: 18px; box-sizing: border-box; overflow: auto; color: var(--fg); background: var(--bg1); border-left: 1px solid var(--edge); font-family: var(--mono); }
+.say-card .say-list.say-in-box { position: relative; z-index: auto; inset: auto; width: 100%; max-width: none; flex: 1; min-height: 0; padding: 0; overflow: auto; border: 0; background: var(--bg1); }
+.say-focus-cue,.say-approval { color: var(--fg); font-size: 12px; margin: 4px 0; }
+.say-sep { display: none; }
+.say-job-status { display: block; font-size: 12px; color: var(--dim); }
+.say-job-status::before { content: '● '; }
+.say-job-status[data-kind="needs"] { color: var(--amber); }
+.say-job-status[data-kind="failed"] { color: var(--red); }
+.say-job-status[data-kind="running"] { color: var(--cyan); }
+.say-job-status[data-kind="done"] { color: var(--neon); }
+.say-button { padding: 5px 9px; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 4px; font: inherit; cursor: pointer; }
+.say-button:disabled { opacity: .55; cursor: default; }
+.say-footer .say-hints { color: var(--dim); font-size: 11px; }
+.say-list h3 { color: var(--dim); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; margin: 18px 0 7px; }
+.say-list-sentence { color: var(--fg); overflow-wrap: anywhere; }
+.say-row { display: block; width: 100%; text-align: left; padding: 9px 10px; margin: 3px 0; color: var(--fg); background: transparent; border: 0; border-radius: 5px; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.say-row.picked { background: var(--bg2); box-shadow: inset 2px 0 var(--neon); }
+.say-row[data-group="out"] { color: var(--fg); text-decoration: line-through; }
+.say-footer { position: sticky; bottom: -18px; margin: 14px -18px -18px; padding: 12px 18px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: var(--bg1); border-top: 1px solid var(--line2); }
+.say-card .say-in-box { overflow-x: hidden; }
+.say-card .say-in-box .say-footer { bottom: 0; margin: 14px 0 0; padding: 12px 2px 2px; }
+.say-footer span { flex: 1 0 100%; color: var(--fg); }
+.say-pace { padding: 5px 9px; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 4px; font: inherit; }
+.say-pace[aria-pressed="true"] { outline: 2px solid var(--neon); }
+.say-confirm { position: sticky; bottom: 70px; padding: 12px; background: var(--bg2); border: 1px solid var(--edge); }
+.say-confirm button { margin-right: 8px; }
+@media (max-width: 899px) { .say-list { top: 44px; bottom: 12px; right: 12px; border: 1px solid var(--edge); border-radius: 8px; } }
+

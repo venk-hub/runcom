@@ -5,6 +5,7 @@
 // runcom CLI is run inside them, as an agent would. No UI automation: no clicks on the screen, no System Events.
 //   node scripts/test-hidden.js        (npm run test:hidden)      about 40 s. Quits the instance it starts.
 'use strict';
+require('./temp-clean');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -30,7 +31,7 @@ let ws;
 let nextId = 0;
 const waiting = new Map();
 async function start() {
-  child = spawn(require(path.join(root, 'node_modules', 'electron')), ['--remote-debugging-port=0', root], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child = require('./ux-harness').stopWithMe(spawn(require('./hidden-electron'), ['--remote-debugging-port=0', root], { env, stdio: ['ignore', 'pipe', 'pipe'] }));
   const port = await new Promise((resolve, reject) => {
     let buf = '';
     const t = setTimeout(() => reject(new Error('no DevTools port from the hidden instance')), 30000);
@@ -54,7 +55,8 @@ let seq = 0;
 async function inPane(id, args) {
   const out = path.join(tmp, `o${++seq}.txt`);
   await js(`window.term.write(${id}, ${JSON.stringify(`node "$GRIDTERM_CLI" ${args} > ${out} 2>&1; echo done >> ${out}\r`)})`);
-  await until(() => fs.existsSync(out) && /\ndone\n$/.test(fs.readFileSync(out, 'utf8')) || fs.existsSync(out) && fs.readFileSync(out, 'utf8') === 'done\n', 20000);
+  const done = await until(() => fs.existsSync(out) && /(^|\n)done\n$/.test(fs.readFileSync(out, 'utf8')), 20000);
+  if (!done) throw new Error(`"runcom ${args}" in pane ${id} did not finish in 20 s; it printed: ${fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '(nothing)'}`);
   return fs.readFileSync(out, 'utf8').replace(/\n?done\n$/, '');
 }
 const where = () => js('JSON.stringify({ shown: curProject.name, panes: allPanes().map((p) => [p.id, p.tab.project.name, p.tab.name]) })').then(JSON.parse);
@@ -62,7 +64,8 @@ const place = (w, id) => w.panes.find((p) => p[0] === id);
 
 (async () => {
   await start();
-  await until(async () => { try { return (await js('allPanes().length')) >= 2; } catch { return false; } }, 30000);
+  // A tile is in allPanes() before its shell exists: wait for the ids, not the count (a busy machine takes longer).
+  if (!await until(async () => { try { return await js('allPanes().length >= 2 && allPanes().every((p) => p.id)'); } catch { return false; } }, 60000)) throw new Error('the first two tiles got no shell in 60 s');
   await sleep(1500); // shells up
   // Two projects: Home (panes 1, 2; tab "grid 1") and "other" (tabs "btab" and "btab2"), with "other" on screen.
   await js(`(async () => { const B = addProject({ name: 'other', root: HOME }); await addTab(1, 'btab', undefined, B); await addTab(1, 'btab2', undefined, B); switchTab(projectTabs(B)[0]); })()`);
@@ -96,8 +99,11 @@ const place = (w, id) => w.panes.find((p) => p[0] === id);
 
   // ---- Drivers: two drivers in two projects (1 with three workers, 3 with one) ----
   const wk1 = (await inPane(1, 'new --count 3 --name wk')).split('\n').map((l) => Number(l.split(' ')[0])).filter(Boolean);
+  if (wk1.length !== 3) throw new Error(`new --count 3 in pane 1 gave ${wk1.length} pane ids`);
   await inPane(1, `send ${wk1.join(',')} --no-enter "task for the workers"`);
-  const wk3 = (await inPane(3, 'new --name solo3')).split('\n').map((l) => Number(l.split(' ')[0])).filter(Boolean);
+  const out8 = await inPane(3, 'new --name solo3');
+  const wk3 = out8.split('\n').map((l) => Number(l.split(' ')[0])).filter(Boolean);
+  if (wk3.length !== 1) throw new Error(`new in pane 3 gave no pane id; it printed: ${out8}`);
   await inPane(3, `send ${wk3[0]} --no-enter "one job"`);
   const listed = JSON.parse(await inPane(1, 'list --json'));
   const row = (id) => listed.find((x) => x.id === id);

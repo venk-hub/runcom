@@ -12,6 +12,9 @@ New here? Run "runcom brief" for a short how-to written for an agent.
   runcom init --gemini                 folder each, the report line, who reviews, where the state is kept) into
   runcom init --remove                 AGENTS.md and CLAUDE.md, so every agent started there knows. Never touches
                                          the rest of those files. --gemini: also GEMINI.md (Gemini CLI reads that).
+                                         Also creates RUNCOM.md, the shared notes agents are told to read (an existing one
+                                         is left as it is). You do not have to type this: the Runcom app offers it by
+                                         itself ("Set up this folder for agents?"), and in the project menu.
                                          --structure: also a small .runcom/ folder: README.md (the agreement),
                                          board.md (tasks: owner pane, folder, status), briefs/, reports/. Files that
                                          exist are never overwritten. --gitignore adds .runcom/ to .gitignore
@@ -26,6 +29,9 @@ New here? Run "runcom brief" for a short how-to written for an agent.
                                          "*" is your own pane, "+" one you created or were allowed to drive.
   runcom run <panes> <command…>        Run one shell command in a pane that is at its prompt. Prints the
                                          output and exits with the command's exit code.  [--timeout <s>, default 120]
+                                         --timeout goes before the pane, right after it, or at the very end:
+                                         run 2 sleep 8 --timeout 2. To give the command its OWN --timeout, put "--"
+                                         first: run 2 -- curl --timeout 3 url.
                                          Arguments arrive as you gave them: run 2 ls "two words". For && | > and
                                          the like, pass the whole line as one quoted string: run 2 'cd src && ls'.
   runcom start <pane> <agent>          Start an agent (codex, claude) in a pane that is at its prompt and bring
@@ -46,12 +52,10 @@ New here? Run "runcom brief" for a short how-to written for an agent.
   runcom send <panes> <text…>          Type text into a program that is not a shell prompt (an AI agent, a
         [--no-enter] [--clear]           REPL, a y/n question) and press Enter. Long text can come from stdin:
         [--expect <program>]               runcom send 3 < brief.txt
-        [--answer] [--raw]               With codex, a long text is refused while an agent is asking a question (it
-                                         would be taken as the answer): --answer says it is one. A text that starts with
-                                         "!" or "/" is refused ("!" is run as a shell command; "/" opens the slash-command
-                                         menu and Enter would pick a suggestion): --raw sends it as it is. With Claude
-                                         Code 2.1.353 (claude.exe) these refusals are not active yet: check the tile
-                                         before sending, and send long briefs from a file (runcom send 3 < brief.txt).
+        [--answer] [--raw]               A long text is refused while an agent is asking a question (it would be
+                                         taken as the answer): --answer says it is one. A text that starts with "!"
+                                         or "/" is refused for codex and claude ("!" is run as a shell command; "/" opens
+                                         the slash-command menu and Enter would pick a suggestion): --raw sends it as it is.
                                          A text with a line over 1000 bytes is not typed into a program
                                          whose terminal is still in line mode (an agent that is starting): send waits
                                          up to 20 s for it to start, else refuses with nothing typed (exit 5).
@@ -98,6 +102,7 @@ New here? Run "runcom brief" for a short how-to written for an agent.
                                          read from the process list and has lost its quoting, so read it (runcom
                                          read) and check it before you press Enter (runcom key <pane> enter).
                                          list shows it in the STATE column.
+  runcom consent status                Whether Runcom asks before tiles use each other (only the person can change it)
   runcom journal [--json] [<panes>]    Where every pane and agent was and is: project, tab, folder, branch, the agent
                                          and its OWN conversation id (and how sure that is), the last instruction, state
                                          and for how long, who drives it, the last reports, unread messages. After a
@@ -142,6 +147,7 @@ New here? Run "runcom brief" for a short how-to written for an agent.
   any other pane, Runcom first asks the person in the window (reading its screen and controlling it are asked
   separately); the answer holds until Runcom quits. If they decline, the command fails with "did not allow"
   and nothing is sent: use panes you created, or ask them.
+  The person can switch these questions off (View menu, or the question's third button): runcom consent status.
   "runcom init <pane>" asks once to make that pane the driver of its tab. Only programs running inside a
   pane (its shell and what that shell started) can act for it; Runcom checks the calling process, so a copied
   credential is refused. Anything else, including tmux or screen sessions and background services, and messages
@@ -205,12 +211,11 @@ Codex and Claude Code in one step (run with Codex 0.179; Claude Code is built th
   Exit codes: send 0 sent, 5 not sure it arrived (unconfirmed; closed; unreported: a known agent that has not reported
   yet; NOT SENT: the program's terminal is in line mode and a line of the text is over 1000 bytes, nothing was typed), 1 refused. start 0 working, 2 not ready, 3 asks something it will not answer, 4 did not start, 5 task
   typed but no reaction. wait 0 finished, 3 blocked, 4 failed, 2 timeout. new 0 all opened, 6 fewer than --count opened (16 per call). A script that chains on success must handle 5.
-  Do not type a brief into a pane that is asking something (wait says BLOCKED): the text would answer the question and
-  the Enter would pick the default. With codex send refuses; with Claude Code 2.1.353 (claude.exe) it does not yet, so
-  look at the tile first (runcom read), and send long briefs from a file. Answer with runcom key, wait, then send.
-  Do not start a brief with "!" (run as a shell command) or with "/" of any kind, a path included (it opens the
-  slash-command menu, and Enter would pick a suggestion instead of sending the text). With codex send refuses both and
-  types nothing; with Claude Code it does not yet. Start a brief with a word ("Task: ..."), or add --raw for a command you really mean.
+  Do not type a brief into a pane that is asking something (wait says BLOCKED): send refuses, because the text would
+  answer the question and the Enter would pick the default. Answer with runcom key, wait, then send.
+  Do not start a brief with "!" (Codex and Claude Code run that line as a shell command) or with "/" of any kind, a path
+  included (they open the slash-command menu, and Enter would pick a suggestion instead of sending the text). send refuses
+  both and types nothing; start a brief with a word ("Task: ..."), or add --raw for a command you really mean.
   Codex runs its commands through a background service, not as children of the pane's shell, so they do not get the
   pane's environment: tested, they saw no GRIDTERM_* variables at all (default setup), or the variables of the first pane
   that started the service (a CODEX_HOME of its own). That is why the report line below names the pane (--from {pane})
@@ -345,9 +350,9 @@ const home = (p) => (p && process.env.HOME && p.startsWith(process.env.HOME) ? '
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
-  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { process.stdout.write(HELP); return; }
+  if (!cmd || cmd === 'help' || cmd === '--help' || cmd === '-h') { process.stdout.write(HELP + require('../features/cli').help()); return; }
 
-  if (cmd === 'brief') { process.stdout.write(BRIEF.replace('@@ORGANISE@@\n', INIT.briefSection() + '\n')); return; }
+  if (cmd === 'brief') { process.stdout.write(BRIEF.replace('@@ORGANISE@@\n', INIT.briefSection() + '\n')); process.stdout.write(require('../features/cli').page({ cwd: process.cwd() })); return; }
 
   if (cmd === 'init') {
     const { flags, words } = parse(rest, [], ['remove', 'structure', 'gemini', 'gitignore', 'no-gitignore']);
@@ -361,7 +366,7 @@ async function main() {
     const ask = process.stdin.isTTY && process.stdout.isTTY
       ? (q) => new Promise((resolve) => { const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout }); const t = setTimeout(() => { rl.close(); process.stdout.write('\n(no answer: no)\n'); resolve(false); }, 20000); rl.question(q, (a) => { clearTimeout(t); rl.close(); resolve(/^y(es)?$/i.test(a.trim())); }); })
       : null;
-    await INIT.run({ cwd: process.cwd(), flags, io: { say: (t) => process.stdout.write(t + '\n'), ask, home } });
+    await INIT.run({ cwd: process.cwd(), flags, io: { say: (t) => process.stdout.write(t + '\n'), ask, home, trusted: !!process.env.GRIDTERM_SOCK && INIT.trustedIn(require('path').dirname(process.env.GRIDTERM_SOCK), process.cwd()) } });
     return;
   }
 
@@ -371,6 +376,8 @@ async function main() {
     if (flags.json) { process.stdout.write(JSON.stringify(panes, null, 2) + '\n'); return; }
     // STATE prefers what the program itself reported (idle / working / needs you / done / failed) over busy / at prompt.
     const said = (p) => {
+      // never "done" (features/status); a question, a bell or work going on still wins, as on the tile
+      if (p.flag === 'stopped-early' && !['needs_input', 'working'].includes((p.status || {}).state)) return 'stopped early? (no report)';
       if (p.status) return `${{ needs_input: 'needs you', failed: 'failed', done: 'done', working: 'working' }[p.status.state] || p.status.state}${p.status.text ? `: ${p.status.text}` : ''}`;
       if (p.reported === 'idle') return 'idle (ready for input)';
       if (p.was && !p.busy) return `at prompt (was running: ${p.was})`;
@@ -390,13 +397,16 @@ async function main() {
   }
 
   if (cmd === 'run') {
-    // Flags are only read before the command, so the command's own flags pass through untouched.
+    // --timeout <s> is accepted before the pane, right after it, or as the last two words (where the help shows it). Once one
+    // is given, or after "--", everything else is the command's own and passes through untouched.
     let timeout;
     let i = 0;
     while (rest[i] === '--timeout') { timeout = num(rest[i + 1], 'timeout'); i += 2; }
     const target = rest[i];
     let words = rest.slice(i + 1);
+    while (timeout === undefined && words[0] === '--timeout' && words.length > 2) { timeout = num(words[1], 'timeout'); words = words.slice(2); }
     if (words[0] === '--') words = words.slice(1);
+    else if (timeout === undefined && words.length >= 3 && words[words.length - 2] === '--timeout' && /^\d+(\.\d+)?$/.test(words[words.length - 1])) { timeout = num(words[words.length - 1], 'timeout'); words = words.slice(0, -2); }
     if (!target || !words.length) fail('usage: runcom run <pane> <command…>');
     const panes = target.split(',').filter(Boolean);
     // One word is a whole command line ('cd src && ls'). Several words are a command and its arguments, and are
@@ -437,7 +447,8 @@ async function main() {
         doubt = true; return;
       }
       if (r === 'unconfirmed' || r === 'closed' || r === 'unreported') doubt = true;
-      process.stdout.write(`pane ${id}: ${note}\n`);
+      const words = require('../features/status/outcome').WORDS[(res.outcomes || {})[id]];
+      process.stdout.write(`pane ${id}: ${note}${words ? ` [${words}]` : ''}\n`);
     });
     process.exit(doubt ? 5 : 0);
   }
@@ -462,6 +473,7 @@ async function main() {
     let task = '';
     if (flags.task) task = flags.task === '-' ? (await readStdin()) : (() => { try { return fs.readFileSync(flags.task, 'utf8'); } catch (e) { fail(`cannot read the task file ${flags.task} (${e.code || e.message})`); return ''; } })();
     task = task.replace(/\s+$/, '');
+    if (task) task = require('../features/cli').brief(task, { agent, cwd: me.cwd }); // modules may add to a brief
     if (flags.exec && !task) fail('--exec runs one task and needs it: --task <file> (or --task - with the text piped in)');
     // The task is typed into the agent after it starts: a first character it would read as a command ("!" or "/") makes `send` refuse,
     // which would be after the agent had been started. Say so now, before anything is launched. (--exec passes the task as a file.)
@@ -512,11 +524,22 @@ async function main() {
       if (p.state === 'blocked') {
         const screen = (await call('read', { target: String(id), lines: 30 })).text;
         const pr = agents.promptOn(agent, screen);
-        if (pr && pr.id === 'trust' && flags.trust) {
-          await call('key', { target: String(id), keys: [pr.answers[pr.safe]], expect: agent });
-          said(`pane ${id}: ${label} asked: ${pr.what}. You said --trust, so it was answered "${pr.safe}".`);
+        if (pr && pr.id === 'trust' && flags.trust && !pr.answers[pr.safe]) {
+          // The keys are read off the screen (which option is highlighted, where "Yes" is); when they can't be, press nothing.
+          fail(`pane ${id}: ${label} asks whether it may work in ${home(me.cwd)}, and Runcom cannot tell from the screen which key means yes (the highlighted option is not one it knows). Nothing was pressed. Look: runcom read ${id}; answer yourself with runcom key ${id} <keys>; then runcom start again.`, 3);
+        } else if (pr && pr.id === 'trust' && flags.trust) {
+          const pressed = String(pr.answers[pr.safe]);
+          await call('key', { target: String(id), keys: pressed.split(' '), expect: agent });
+          said(`pane ${id}: ${label} asked: ${pr.what}. You said --trust, so it was answered "${pr.safe}" (keys pressed: ${pressed}).`);
+          // Never press twice: wait until the question has left the screen (a stale "blocked" state would otherwise answer it again).
+          let gone = false;
+          for (let k = 0; k < 24 && !gone; k++) {
+            await new Promise((r) => setTimeout(r, 250));
+            gone = !agents.promptOn(agent, (await call('read', { target: String(id), lines: 30 })).text);
+          }
+          if (!gone) fail(`pane ${id}: ${label} still shows the question after the answer was pressed once. Nothing more was pressed. Look: runcom read ${id}`, 3);
         } else if (pr && pr.id === 'trust') {
-          fail(`pane ${id}: ${label} asks whether it may work in ${home(me.cwd)}: ${pr.what}. Whether to trust a folder is your call, not Runcom's. If you trust it, run the same runcom start again with --trust (it carries on from here), or answer yourself: runcom key ${id} ${pr.answers.trust}. To say no: runcom key ${id} ${pr.answers['not now'] || 'esc'}`, 3);
+          fail(`pane ${id}: ${label} asks whether it may work in ${home(me.cwd)}: ${pr.what}. Whether to trust a folder is your call, not Runcom's. If you trust it, run the same runcom start again with --trust (it carries on from here), or answer yourself: runcom key ${id} ${pr.answers[pr.safe] || '<keys>'}. To say no: runcom key ${id} ${pr.answers['not now'] || pr.answers.no || 'esc'}`, 3);
         } else {
           fail(`pane ${id}: ${label} is waiting for an answer to a question Runcom does not know${pr ? ` (${pr.what})` : ''}. Look: runcom read ${id}; answer: runcom key ${id} <key>; then runcom wait ${id}`, 3);
         }
@@ -602,6 +625,15 @@ async function main() {
     return;
   }
 
+  if (cmd === 'consent') {
+    if (rest.length && rest[0] !== 'status') fail('only "runcom consent status" exists: whether Runcom asks is switched in the window (View menu, or the permission sheet), by the person');
+    const res = await call('consent', {});
+    process.stdout.write(`all projects: ${res.all ? 'NOT asking' : 'asking'}\n`
+      + (res.project ? `this project (${res.project}): ${res.all || res.projectOn ? 'NOT asking: any tile here can read and type into the others' : 'asking'}\n` : '')
+      + `open projects switched to not ask: ${res.projectsOn}\n`);
+    return;
+  }
+
   if (cmd === 'journal') {
     const { flags, words } = parse(rest, [], ['json']);
     const res = await call('journal', { target: words.length ? words.join(',') : undefined });
@@ -616,14 +648,14 @@ async function main() {
       const c = e.conversation;
       process.stdout.write(`\n#${e.id}${e.name ? ` ${e.name}` : ''} · ${e.agent ? (c && c.title ? `${e.agent} "${c.title}"` : e.agent) : e.program || 'shell'} · ${e.state.kind}${e.state.text ? ` (${e.state.text})` : ''}${e.state.since ? ` for ${ago(e.state.since)}` : ''}\n`);
       process.stdout.write(`   where: ${e.project} › ${e.tab} · ${home(e.cwd)}${e.branch ? ` ⎇ ${e.branch}` : ''}\n`);
-      if (e.agent) process.stdout.write(`   conversation: ${c && c.id ? `${c.id} (${{ cmdline: 'id was on its command line', matched: 'matched by its session file', guess: 'a GUESS: the latest in this folder' }[c.how] || c.how})` : 'unknown'}${c && c.resume ? ` · resume: ${c.resume}` : ''}\n`);
+      if (e.agent) process.stdout.write(`   conversation: ${c && (c.id || c.how === 'unmatched') ? `${c.id || '-'} (${{ cmdline: 'id was on its command line', matched: 'matched by its session file', guess: 'a GUESS: the latest in this folder', unmatched: 'COULD NOT BE MATCHED: other agents share this folder, so resume offers the plain command (a new conversation)' }[c.how] || c.how})` : 'unknown'}${c && c.resume ? ` · resume: ${c.resume}` : ''}\n`);
       if (e.lastAsked) process.stdout.write(`   asked${e.lastAsked.from ? ` by #${e.lastAsked.from}` : ''}: ${e.lastAsked.text}\n`);
       for (const [k, m] of [['heard', e.reportReceived], ['told', e.reportSent]]) if (m) process.stdout.write(`   last report ${k === 'heard' ? 'from' : 'to'} #${m.peer}${m.peerName ? ` ${m.peerName}` : ''} ${m.verified ? '(verified)' : m.task ? '(task token)' : '(UNVERIFIED)'}: ${m.text}\n`);
       if (e.driver || (e.driving && e.driving.length) || e.unread.length) process.stdout.write(`   ${e.driver ? `driven by #${e.driver}` : ''}${e.driving && e.driving.length ? `${e.driver ? ' · ' : ''}driving ${e.driving.map((i) => `#${i}`).join(' ')}` : ''}${e.unread.length ? `${e.driver || (e.driving && e.driving.length) ? ' · ' : ''}${e.unread.length} unread message${e.unread.length === 1 ? '' : 's'} (runcom inbox)` : ''}\n`);
       if (e.resume && e.resume.source === 'carried') {
         const r = e.resume;
         process.stdout.write(`   WAS RUNNING when Runcom closed: ${r.label}${r.title ? ` "${r.title}"` : ''}, ${r.state && r.state.kind}${r.state && r.state.text ? ` (${r.state.text})` : ''}${r.state && r.state.since && r.seenAt ? ` for ${ago(Date.now() - Math.max(0, r.seenAt - r.state.since))}` : ''}\n`);
-        process.stdout.write(`   conversation: ${r.id ? `${r.id} (${{ cmdline: 'id was on its command line', matched: 'matched by its session file', guess: 'a GUESS: the latest in this folder' }[r.how] || r.how})` : 'unknown'}${r.typed ? ` → runcom resume ${e.id}  (types: ${r.typed})` : ' (nothing to resume: start it again by hand)'}\n`);
+        process.stdout.write(`   conversation: ${(r.id || r.how === 'unmatched') ? `${r.id || '-'} (${{ cmdline: 'id was on its command line', matched: 'matched by its session file', guess: 'a GUESS: the latest in this folder', unmatched: 'COULD NOT BE MATCHED: other agents share this folder, so resume offers the plain command (a new conversation)' }[r.how] || r.how})` : 'unknown'}${r.typed ? ` → runcom resume ${e.id}  (types: ${r.typed})` : ' (nothing to resume: start it again by hand)'}\n`);
       }
     }
     return;
@@ -703,6 +735,10 @@ async function main() {
       project: isFolder ? null : pj || null, projectRoot: isFolder ? require('path').resolve(pj.replace(/^~(?=\/|$)/, process.env.HOME || '~')) : null });
     if (res.ids.length) process.stdout.write(res.ids.map((id, i) => (res.names && res.names[i] ? `${id} ${res.names[i]}` : String(id))).join('\n') + '\n');
     // What happened to the tab goes to stderr, so the ids on stdout stay what a script reads.
+    if (res.failed) {
+      process.stderr.write(`runcom: opened ${res.opened} of ${res.requested}: ${res.failed}\n`);
+      process.exit(1);
+    }
     if (res.reused && typeof flags.tab === 'string') process.stderr.write(`runcom: the tab "${res.tab}" already existed: ${res.opened} tile${res.opened === 1 ? '' : 's'} added to it (it has ${res.tabPanes} now)\n`);
     if (res.notOpened > 0) {
       process.stderr.write(`runcom: opened ${res.opened} of ${res.requested}: at most ${res.limit} tiles per call; ${res.notOpened} not opened. Run it again for the rest, for instance: runcom new --tab "${res.tab}" --count ${res.notOpened}\n`);
@@ -831,6 +867,9 @@ async function main() {
     await call('focus', { target: rest[0] });
     return;
   }
+
+  // modules' own verbs (features/<name>/cli.js); core verbs above always win
+  if (await require('../features/cli').run(cmd, rest, { call, parse, fail, readStdin })) return;
 
   fail(`unknown command "${cmd}" (see: runcom help)`);
 }

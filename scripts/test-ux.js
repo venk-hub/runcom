@@ -102,13 +102,13 @@ test('an existing profile (saved session): no labelled button, the toolbar and t
 const CARD_TEXT = {
   hello: 'Welcome to Runcom',
   h2: 'Get more done with Claude, without getting lost.',
-  lead: 'Start with one Claude. When you want two things done at once, add a helper. Runcom tells you whenever one needs you.',
+  lead: 'Start with one Claude. When you want two things done at once, add a helper. Runcom tells you when one says it needs you.',
   primary: 'Pick a folder to work in',
   primarySub: 'Runcom opens a terminal there. Type claude to start Claude.',
   secondary: 'Show me around (3 minutes)',
-  secondarySub: 'A practice run in a small folder (~/Runcom Demo) that Runcom makes for you. Runcom tells you what it will do before it starts.',
+  secondarySub: 'A practice run in a new folder that Runcom makes. No AI or account needed.',
   link: 'Just give me a terminal',
-  foot: 'Runcom itself sends nothing anywhere. Bring this back any time: Help › Welcome to Runcom.',
+  foot: 'Runcom’s own code sends nothing over the network. Bring this back any time: Help › Welcome to Runcom.',
 };
 const CARD_JS = `(async () => { ${SLEEP} ${LOOK}
   const q = (s) => document.querySelector(s);

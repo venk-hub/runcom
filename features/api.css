@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Surfaces for modules. Only the appearances' own variables are used, so each look applies. */
+.ft-surface { position: fixed; z-index: 45; color: var(--fg); }
+.ft-overlay, .ft-bar { inset: 0; display: flex; justify-content: center; background: color-mix(in srgb, var(--bg0) 70%, transparent); }
+.ft-overlay { align-items: center; }
+.ft-bar { align-items: flex-start; padding-top: 12vh; }
+.ft-body { background: var(--bg1); border: 1px solid var(--line); border-radius: 8px; outline: none; overflow: auto; padding: 16px; }
+.ft-overlay > .ft-body { width: min(640px, 92vw); max-height: 82vh; }
+.ft-bar > .ft-body { width: min(620px, 92vw); max-height: 70vh; }
+.ft-right { top: 40px; right: 0; bottom: 24px; width: min(360px, 90vw); display: flex; }
+.ft-right > .ft-body { flex: 1; border-radius: 0; }
+.ft-full { inset: 40px 0 24px 0; display: flex; }
+.ft-full > .ft-body { flex: 1; border-radius: 0; background: var(--bg0); }
+.ft-slot-overview, .ft-slot-bottom { padding: 4px 8px; background: var(--bg1); border-bottom: 1px solid var(--line); }
+.ft-slot-overview:empty, .ft-slot-bottom:empty, .ft-tilebar:empty { display: none; }
+/* a strip belongs to its tile: without this it is placed against the window */
+.pane:has(> .ft-tilebar) { position: relative; }
+.ft-tilebar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 3px 8px; background: var(--bg1); border-top: 1px solid var(--line); }
+/* api.tileCover: over the terminal, under the title bar */
+.pane-body:has(> .ft-cover) { position: relative; }
+.ft-cover { position: absolute; inset: 0; z-index: 6; overflow: auto; outline: none; background: var(--bg0); color: var(--fg); }
+.ft-note { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 46; padding: 6px 12px; background: var(--bg1); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; pointer-events: none; }

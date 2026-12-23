@@ -3,6 +3,7 @@
 // on its own, and the questions control.js really raises, captured on their way to the window. Plain Node, no app.
 // The native macOS sheet itself cannot be shown in a hidden run; main.js's button order is checked from its source.
 'use strict';
+require('./temp-clean');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

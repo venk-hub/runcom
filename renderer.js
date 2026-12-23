@@ -5,6 +5,15 @@ const PROFILE_HAD_STATE = localStorage.length > 0;
 const gridsHost = document.getElementById('grids');
 const tabbar = document.getElementById('tabs');
 const layoutLabel = document.getElementById('layout-label');
+// A key that is still held down never reaches a terminal it was not pressed in: when a card, palette or panel closes
+// on Return, the repeats would otherwise answer whatever the tile behind it is asking. (Capture on window: runs first.)
+const pressedIn = new Map(); // key -> what had the keyboard when it went down, or 'up' once it was let go
+window.addEventListener('keydown', (e) => {
+  if (!e.repeat) { pressedIn.set(e.code, e.target); return; }
+  const from = pressedIn.get(e.code); // never seen (pressed on a system dialog, say) counts as elsewhere
+  if (from !== 'up' && from !== e.target && e.target.closest && e.target.closest('.xterm')) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+window.addEventListener('keyup', (e) => pressedIn.set(e.code, 'up'), true);
 const btnBroadcast = document.getElementById('btn-broadcast');
 const themeSelect = document.getElementById('theme');
 
@@ -13,6 +22,7 @@ let cur = null;              // active tab
 const byId = new Map();      // ptyId -> pane
 var journalInfo = { closed: null, savedAt: 0 }; // how the run before ended ('quit' or null: it did not end cleanly) and when it last wrote the journal
 const pending = new Map();   // ptyId -> data that arrived before the pane registered
+let creating = 0;            // panes waiting for their shell's id: only then is there anything to keep in "pending"
 let fontSize = Number(localStorage.getItem('fontSize')) || 13;
 let broadcast = false;
 let tabCounter = 0;
@@ -115,7 +125,7 @@ async function addTab(paneCount = 4, name, cwd, project) {
   const lastOfProject = tabs.reduce((at, t, i) => (t.project === tab.project ? i : at), -1);
   tabs.splice(lastOfProject < 0 ? tabs.length : lastOfProject + 1, 0, tab);
   switchTab(tab);
-  for (let i = 0; i < paneCount; i++) await addPane(tab, cwd);
+  for (let i = 0; i < paneCount; i++) if ((await addPane(tab, cwd)).failed) break;
   if (tab.panes[0] && tab === cur) setFocus(tab.panes[0]);
   return tab;
 }
@@ -249,29 +259,52 @@ async function addPane(tab = cur, cwd, opts = {}) {
   term.loadAddon(search);
   term.loadAddon(new WebLinksAddon.WebLinksAddon((ev, uri) => { if (ev.metaKey) window.term.openExternal(uri); }));
   term.open(el.querySelector('.pane-body'));
+  if (window.features) window.features._newTerm(term); // modules: a dialog that holds the keyboard keeps it
 
   const pane = { el, term, fit, search, tab, accent: 0, id: null, n, alive: true, row: 0, col: 0, span: 1, startCwd: cwd || '', info: null, records: new Map(), note: null, jid: /^[a-z0-9]{6,16}$/.test(opts.jid || '') ? opts.jid : newJid(), resume: null };
   if (opts.accent) setAccent(pane, opts.accent);
   if (opts.name) setName(pane, opts.name);
   if (opts.was) setWas(pane, opts.was);
   if (opts.resume) setResume(pane, opts.resume);
-  el.querySelector('.was-chip').addEventListener('click', (e) => { e.stopPropagation(); if (pane.resume && pane.resume.typed) resumePane(pane); else runWas(pane); });
+  el.querySelector('.was-chip').addEventListener('click', (e) => { e.stopPropagation(); if (pane.resume && pane.resume.typed) resumeByPerson([pane]); else runWas(pane); });
   tab.panes.push(pane);
   layout(tab);
   safeFit(pane);
   refreshTabLabels();
   updateStatus();
 
-  pane.id = await window.term.create(term.cols, term.rows, cwd, Number.isInteger(opts.wantId) ? opts.wantId : undefined);
+  creating++;
+  try {
+    pane.id = await window.term.create(term.cols, term.rows, cwd, Number.isInteger(opts.wantId) ? opts.wantId : undefined);
+  } catch (e) {
+    // No shell: the tile stays and says why (never a silent, empty one). It has no id, so it is in no list.
+    pane.failed = String((e && e.message) || e).replace(/^Error invoking remote method 'pty:create': (Error: )?/, '');
+    setName(pane, '');
+    term.write(`This tile has no shell: ${pane.failed}\r\n`);
+    notice(pane.failed, true, 12000);
+    if (!--creating) pending.clear();
+    return pane;
+  }
+  if (!pane.alive) { // closed while its shell was starting: end that shell, or it holds a terminal for no tile
+    window.term.kill(pane.id);
+    if (!--creating) pending.clear();
+    return pane;
+  }
   byId.set(pane.id, pane);
   el.querySelector('.pane-id').textContent = `#${pane.id}`;
   if (tab === cur) updateStatus(); // the status line names the focused pane by #id
   if (pending.has(pane.id)) { term.write(pending.get(pane.id)); pending.delete(pane.id); }
+  if (!--creating) pending.clear();
 
   term.onData((data) => {
     if (!pane.alive) return;
+    // A covered tile (features/api.js tileCover): the keyboard is on the cover, so only the terminal's own replies to
+    // the program's queries go through. Nothing else reaches its shell.
+    if (pane.cover) { if (TERM_REPLY.test(data)) window.term.write(pane.id, data); return; }
+    if (/[\r\x03\x15]/.test(data)) clearTyped(pane); // the typed command was run or thrown away
+    if (window.features) window.features._typed(pane, data); // modules: an answer typed here (reads the screen as it is now)
     // Broadcast goes to every pane in this pane's tab only.
-    if (broadcast) pane.tab.panes.forEach((p) => p.alive && p.id && window.term.write(p.id, data));
+    if (broadcast) pane.tab.panes.forEach((p) => p.alive && p.id && !p.cover && window.term.write(p.id, data));
     else window.term.write(pane.id, data);
     acknowledge(pane); // typing in a pane means you have seen what it was telling you
     lastWasMove = false; // … and ⌘Z no longer means "undo that move"
@@ -319,7 +352,7 @@ async function addPane(tab = cur, cwd, opts = {}) {
     el.classList.remove('drop');
     const own = e.dataTransfer.getData(DRAG_TYPE);
     const paths = own ? JSON.parse(own) : [...e.dataTransfer.files].map((f) => window.term.pathForFile(f)).filter(Boolean);
-    if (paths.length && pane.alive && pane.id) { window.term.write(pane.id, paths.map(shq).join(' ') + ' '); setFocus(pane); }
+    if (paths.length && pane.alive && pane.id && !pane.cover) { window.term.write(pane.id, paths.map(shq).join(' ') + ' '); setFocus(pane); }
   });
 
   let t;
@@ -337,7 +370,7 @@ function setName(pane, name) {
 }
 // What was running here before Runcom was last closed: offered back, never restarted on its own.
 function setWas(pane, cmd) {
-  pane.was = cmd || '';
+  pane.was = pane.cover ? '' : cmd || '';
   renderWasChip(pane);
   showRestoreBar();
 }
@@ -345,15 +378,16 @@ function renderWasChip(pane) {
   const chip = pane.el.querySelector('.was-chip');
   const r = pane.resume && pane.resume.typed ? pane.resume : null;
   chip.textContent = r ? `↺ resume ${r.label}${r.title ? `: ${r.title}` : ''}` : pane.was ? `↵ was running: ${cmdName(pane.was)}` : '';
-  chip.title = r ? `Types ${r.typed} at the prompt (not run): check it, then press ↵. ${resumeHow(r)}` : 'Click to type it at the prompt (not run): check it, then press ↵';
+  chip.title = r ? `${resumeExact(r) ? `Runs ${r.typed}.` : `Types ${r.typed} at the prompt (not run): check it, then press ↵.`} ${resumeHow(r)}` : 'Click to type it at the prompt (not run): check it, then press ↵';
   pane.el.classList.toggle('has-was', !!(r || pane.was));
 }
 // The command is typed at the prompt, never run: it was read back from the process list, which loses the quoting it
 // was typed with (`rm -rf "Old Build"` comes back as `rm -rf Old Build`). The person checks it and presses Enter.
 function runWas(pane) {
-  if (!pane.was || !pane.id || !pane.alive || (pane.info && pane.info.busy)) return null;
+  if (pane.cover || !pane.was || !pane.id || !pane.alive || (pane.info && pane.info.busy)) return null;
   const cmd = pane.was.replace(/[\x00-\x1f\x7f]/g, ' ');
   window.term.write(pane.id, `\x15${cmd}`); // \x15 clears anything already typed at the prompt; no Enter
+  noteTyped(pane);
   setWas(pane, '');
   return cmd;
 }
@@ -379,7 +413,7 @@ function showRestoreBar() {
     const rb = document.createElement('button');
     rb.className = 'rb-resume';
     rb.textContent = `Resume ${resumable.length === 1 ? 'it' : `all ${resumable.length}`}…`;
-    rb.title = 'Shows where each one was, then types each agent\'s own resume command at its prompt (you press ↵ in each)';
+    rb.title = 'Shows where each one was before anything is run';
     rb.onclick = () => showResumeSheet();
     bar.append(rt, rb);
     if (!waiting.length) {
@@ -443,6 +477,7 @@ function destroyPane(pane) {
   if (idx < 0) return -1;
   if (pane.id && pane.alive) window.term.kill(pane.id);
   pane.alive = false;
+  if (window.features) window.features._paneClosed(pane); // modules
   byId.delete(pane.id);
   pane.term.dispose();
   pane.el.remove();
@@ -469,10 +504,12 @@ function closePane(pane) {
 function setFocus(pane) {
   if (!pane) return;
   const tab = pane.tab;
+  const mods = window.features;
+  if (mods && mods._holds() && tab.focused && tab.focused !== pane && tab.focused.alive) return; // modules: a dialog is up
   if (tab.focused && tab.focused !== pane) tab.focused.el.classList.remove('focused');
   tab.focused = pane;
   pane.el.classList.add('focused');
-  if (tab === cur && document.activeElement !== pane.term.textarea && !exEl.contains(document.activeElement)) pane.term.focus();
+  if (tab === cur && document.activeElement !== pane.term.textarea && !exEl.contains(document.activeElement) && !(mods && mods._inSurface())) pane.term.focus();
   updateStatus();
   if (tab === cur) syncExplorer();
 }
@@ -551,8 +588,31 @@ function toggleBroadcast() {
 
 // ================= Status line =================
 const st = (id) => document.getElementById(id);
+// The permanent mark while Runcom does not ask before agents use tiles (main.js, trust.js). One click switches it off.
+let trustSeen = '';
+async function showTrust(force = false) {
+  const project = curProject ? { uid: curProject.uid, name: curProject.name, root: curProject.root || '' } : null;
+  const key = JSON.stringify(project);
+  if (!force && key === trustSeen) return;
+  trustSeen = key;
+  const state = await window.term.trustState(project);
+  let mark = document.getElementById('btn-trust');
+  if (!state.all && !state.project) { if (mark) mark.remove(); return; }
+  if (!mark) {
+    mark = document.createElement('button');
+    mark.id = 'btn-trust';
+    mark.onclick = () => window.term.trustOff();
+    document.getElementById('btn-new').before(mark);
+  }
+  mark.textContent = state.all ? 'not asking anywhere' : 'not asking in this project';
+  mark.title = `Any program in a tile ${state.all ? 'of Runcom' : 'of this project'} can read and type into the others without asking you. Click to switch asking back on.`;
+}
+// (the session is saved again even if unchanged: main.js records what a switched-on project looks like, trust.js)
+window.term.onTrustChanged(() => { savedSession = ''; saveSession(); showTrust(true); });
+
 function updateStatus() {
   if (!cur) return;
+  showTrust();
   // Only the visible tab's panes show the broadcast marking (that's where keystrokes go).
   tabs.forEach((t) => t.panes.forEach((p) => p.el.classList.toggle('broadcast', broadcast && t === cur)));
   const n = cur.panes.length;
@@ -568,7 +628,7 @@ function updateStatus() {
 // ================= PTY events =================
 window.term.onData((id, data) => {
   const p = byId.get(id);
-  if (!p) { pending.set(id, (pending.get(id) || '') + data); return; }
+  if (!p) { if (creating) pending.set(id, (pending.get(id) || '') + data); return; } // else: a closed pane's last words
   p.lastOut = Date.now();
   p.term.write(data);
   if (p.tab !== cur) p.tab.el.classList.add('activity'); // output in a background tab
@@ -607,6 +667,11 @@ const tilde = (p) => (p === HOME || p.startsWith(HOME + '/')) ? '~' + p.slice(HO
 const joinPath = (d, n) => (d === '/' ? '/' : d + '/') + n;
 const parentOf = (p) => p.slice(0, p.lastIndexOf('/')) || '/';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// The file viewer (features/files), when it is there. false: it is not, or it did not take this.
+const viewer = () => window.features && window.features.use('files');
+function viewFile(p, o) { const v = viewer(); if (v) v.open(p, o); return !!v; }
+// Double-click, Return and ⌘↓ on a file: pinned in the viewer, never another window (the default app only without it).
+function openFromExplorer(p) { if (!viewFile(p, { pin: true })) window.term.fsOpen(p); }
 const EXT = { js: '#ffcb6b', mjs: '#ffcb6b', cjs: '#ffcb6b', ts: '#5ccfe6', tsx: '#5ccfe6', jsx: '#5ccfe6', json: '#ffb02e',
   md: '#00e5ff', txt: '#c5d1de', py: '#82aaff', go: '#00e5ff', rs: '#ff7a90', rb: '#ff5370', java: '#ff7a90', swift: '#ff7a90',
   sh: '#00ff9c', zsh: '#00ff9c', bash: '#00ff9c', html: '#ff5370', css: '#c792ea', scss: '#c792ea', yml: '#ff79c6', yaml: '#ff79c6',
@@ -1157,23 +1222,27 @@ class Explorer {
         this.setSel([...s], p);
       } else if (this.view === 'columns') {
         this.openInColumns(p);
+        if (!this.byPath.get(p).dir && e.detail === 1) viewFile(p, { keepFocus: true });
       } else {
         this.anchor = p;
         this.setSel([p], p);
         const r = this.byPath.get(p);
         // Tree: a click opens/closes a folder. List: only its triangle does (double-click goes into it).
         if (r.dir && e.detail === 1 && (this.view === 'tree' || e.target.closest('.ex-caret'))) this.toggleDir(p);
+        else if (!r.dir && e.detail === 1) viewFile(p, { keepFocus: true });
       }
     });
     t.addEventListener('dblclick', (e) => {
       if (e.target.closest('.ex-caret') || e.target.closest('.ex-sort')) return;
       const pv = e.target.closest('.ex-preview');
-      if (pv) return window.term.fsOpen(pv.dataset.path);
+      if (pv) return openFromExplorer(pv.dataset.path);
       const row = rowOf(e);
       const r = row && this.byPath.get(row.dataset.path);
       if (!r) return;
-      if (!r.dir) window.term.fsOpen(r.path);
-      else if (this.view === 'list' || this.view === 'icons') this.navigate(r.path);
+      // A file opens in the viewer and stays; a folder expands (the icons view has nothing to expand, so it goes in).
+      if (!r.dir) openFromExplorer(r.path);
+      else if (this.view === 'list') this.toggleDir(r.path);
+      else if (this.view === 'icons') this.navigate(r.path);
     });
     t.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -1239,7 +1308,7 @@ class Explorer {
     const at = (j) => this.rows[Math.max(0, Math.min(this.rows.length - 1, j))];
     const k = e.key;
     if (k === 'ArrowUp' && e.metaKey) this.navigate(parentOf(this.root));
-    else if (k === 'ArrowDown' && e.metaKey && r) r.dir ? this.navigate(r.path) : window.term.fsOpen(r.path);
+    else if (k === 'ArrowDown' && e.metaKey && r) r.dir ? this.navigate(r.path) : openFromExplorer(r.path);
     else if (k === 'Backspace' && e.metaKey) this.trash();
     else if (k.toLowerCase() === 'n' && e.metaKey && e.shiftKey) this.newFolder();
     else if (k === 'F2' && r) this.rename(r.path);
@@ -1265,7 +1334,7 @@ class Explorer {
       if (r.dir && this.expanded.has(r.path)) this.toggleDir(r.path, false);
       else if (this.byPath.has(parentOf(r.path))) pick(this.byPath.get(parentOf(r.path)));
     } else if (k === 'Enter' && r) {
-      if (!r.dir) window.term.fsOpen(r.path);
+      if (!r.dir) openFromExplorer(r.path);
       else if (v === 'tree' || v === 'list') this.toggleDir(r.path);
       else if (v === 'icons') this.navigate(r.path);
     } else return;
@@ -1348,7 +1417,7 @@ function sendText(text) {
   const p = cur && cur.focused;
   if (!p) return;
   const targets = broadcast ? cur.panes : [p];
-  targets.forEach((t) => t.alive && t.id && window.term.write(t.id, text));
+  targets.forEach((t) => t.alive && t.id && !t.cover && window.term.write(t.id, text));
   p.term.focus();
 }
 
@@ -1407,7 +1476,7 @@ exHint.textContent = HINT;
 const commands = {
   'new-tab': () => addTab(4),
   new: () => cur && addPane(cur),
-  close: () => cur && askClosePane(cur.focused),
+  close: () => !(viewer() && viewer().closeKey()) && cur && askClosePane(cur.focused),
   'close-tab': () => askCloseTab(cur),
   'close-other-tabs': () => askCloseOtherTabs(cur),
   'save-tab': () => cur && saveTabAs(cur),
@@ -1442,7 +1511,7 @@ const commands = {
   'focus-down': () => moveFocus('down'),
   'font+': () => setFont(1),
   'font-': () => setFont(-1),
-  find: () => cur && cur.focused && openSearch(cur.focused),
+  find: () => !(viewer() && viewer().find()) && cur && cur.focused && openSearch(cur.focused),
   explorer: () => setExplorer(!exState.open),
   'explorer-split': () => setSplit(!exState.split),
   'next-theme': () => { if (uiAppearance !== 'classic') { notice('Colour themes belong to Classic: this appearance sets its own terminal colours (View › Appearance).'); return; } const k = Object.keys(THEMES); applyTheme(k[(k.indexOf(themeName) + 1) % k.length]); }, // no-op outside Classic
@@ -1516,8 +1585,33 @@ const looking = (p) => document.hasFocus() && p.tab === cur && cur.focused === p
 
 // What the pane's title bar says, most urgent first: a program blocked on you, then failed, done, working.
 const URGENCY = { blocked: 4, error: 3, done: 2, working: 1, idle: 0 };
+// Status's ledger (features/status): a task that asked for a report ended without one. Never shown as done.
+const stoppedEarly = (p) => !!p.ledger && p.ledger.flag === 'stopped-early';
+// Where a state comes from, in plain words.
+const SAID = { agent: 'agent said', runcom: 'Runcom saw', guess: 'a guess', none: 'cannot tell' };
+// { words, at (0: unknown) } for the state on show, or null without a ledger. A report or a bell that this window shows is
+// its own source (the ledger may be a tick behind, and knows nothing of bells).
+function stateSource(p, st = currentStatus(p)) {
+  if (!p.ledger) return null;
+  if (st && st.cls !== 'stopped') {
+    if (st.label === '● wants you') return { words: SAID.runcom, at: 0 };
+    return { words: SAID.agent, at: topRecord(p).at };
+  }
+  return { words: SAID[p.ledger.source] || SAID.none, at: p.ledger.at || 0 };
+}
+// The tile chip's tooltip: the reason, then "4m · agent said".
+function chipTitle(p, st = currentStatus(p)) {
+  if (!st) return '';
+  const src = stateSource(p, st);
+  return [st.text, src && [src.at ? ovAge(Date.now() - src.at) : '', src.words].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+}
 function currentStatus(p) {
-  const top = topRecord(p);
+  let top = topRecord(p);
+  if (stoppedEarly(p) && !(top && (top.state === 'blocked' || top.state === 'working'))) {
+    const quiet = document.documentElement.classList.contains('tour-running');
+    if (!quiet && !p.note) return { cls: 'stopped', label: '? stopped early?', text: p.ledger.why || '' };
+    if (p.note || (top && top.state === 'done')) top = null; // a bell is shown; "done" never is
+  }
   if (top && top.state !== 'idle') {
     const why = top.msg || top.title || '';
     if (top.state === 'blocked') return { cls: 'needs_input', label: '● needs you', text: why || top.kind || '' };
@@ -1547,21 +1641,27 @@ function renderStatus(p) {
   // the state and the reason in their own spans (.sc-label, .sc-sep, .sc-why), so an appearance can style them
   // apart; the text is unchanged ("● needs you · why") and Classic, which styles neither, looks the same.
   chip.replaceChildren(...(st ? [['sc-label', st.label], ...(st.text ? [['sc-sep', ' · '], ['sc-why', st.text]] : [])].map(([c, t]) => { const s = document.createElement('span'); s.className = c; s.textContent = t; return s; }) : []));
-  chip.title = st ? st.text : '';
+  chip.title = chipTitle(p, st);
+  chip.onmouseenter = () => { chip.title = chipTitle(p); }; // the age in it, as of now
   const was = p.attn;
   p.attn = st && st.cls !== 'working' ? st.cls : null; // something to look at
   p.el.classList.toggle('needs-you', p.attn === 'needs_input');
   p.tab.el.classList.toggle('attention', p.tab.panes.some((x) => x.attn));
   // Tell the person once per change, and only if they aren't already looking at this pane.
   const key = st ? `${st.cls}|${st.text}` : '';
-  if (p.attn && p.attn !== was && key !== p.notified && !looking(p) && Date.now() - (p.notifiedAt || 0) > 2000 && p.id) {
+  // "Stopped early?" is said once per task, however often a bell or the tour covers it up in between.
+  const stoppedTask = p.attn === 'stopped' ? p.ledger.taskAt || p.ledger.at || 1 : 0;
+  if (p.attn && p.attn !== was && key !== p.notified && !(stoppedTask && stoppedTask === p.toldStopped) && !looking(p) && Date.now() - (p.notifiedAt || 0) > 2000 && p.id) {
     p.notified = key;
     p.notifiedAt = Date.now();
     const what = { needs_input: 'Needs you', done: 'Done', failed: 'Failed' }[p.attn];
-    window.term.notify({ id: p.id, title: `${what}: ${p.where || `pane #${p.id}`}`, body: st.text, silent: p.attn !== 'needs_input' });
+    const where = p.where || `pane #${p.id}`;
+    if (stoppedTask) p.toldStopped = stoppedTask;
+    window.term.notify({ id: p.id, title: stoppedTask ? 'Stopped early?' : `${what}: ${where}`, body: stoppedTask ? [where, st.text].filter(Boolean).join(' · ') : st.text, silent: p.attn !== 'needs_input' });
   }
   if (!p.attn) p.notified = '';
   if (p.tab.zoomed) renderSide(p.tab);
+  if (window.features) window.features._paneState(p); // modules (features/api.js)
   updateAttention();
 }
 // You typed in the pane: whatever it finished or rang about has been seen.
@@ -1631,6 +1731,7 @@ async function refreshInfo() {
     if (!p.info || !!p.info.busy !== !!info[p.id].busy) p.busySince = Date.now(); // time in state
     p.info = info[p.id];
     if (p.was && p.info.busy) setWas(p, '');
+    if (p.info.busy) clearTyped(p); // run by `runcom key`, say
     // Back at the shell prompt: whatever was "working" or "blocked" is over.
     if (!p.info.busy) {
       let changed = false;
@@ -1688,7 +1789,7 @@ function snapshot() {
       panes: t.panes.map((p) => ({ jid: p.jid, cwd: (p.info && p.info.cwd) || p.startCwd || '', accent: p.accent, name: p.name || '', cmd: safeCmd(p.info && p.info.busy ? p.info.cmd : (p.was || '')) })),
     })),
     projects: prs.map((pr) => ({
-      name: pr.name, root: pr.root, accent: pr.accent,
+      name: pr.name, root: pr.root, accent: pr.accent, uid: pr.uid,
       tabs: list.map((t, i) => (t.project === pr ? i : -1)).filter((i) => i >= 0), active: list.indexOf(pr.lastTab),
     })),
     activeProject: prs.indexOf(curProject),
@@ -1718,10 +1819,13 @@ function cleanSnapshot(snap) {
   const claimed = new Set();
   const projs = (Array.isArray(snap.projects) ? snap.projects.slice(0, 64) : []).filter((p) => p && typeof p === 'object').map((p) => {
     const own = (Array.isArray(p.tabs) ? p.tabs : []).map((i) => (Number.isInteger(i) ? at(i) : -1)).filter((i) => i >= 0 && !claimed.has(i) && claimed.add(i));
-    return { name: str(p.name, 60).replace(/[\x00-\x1f\x7f]/g, ' ').trim(), root: str(p.root, 4096), accent: int(p.accent, 1, ACCENTS.length - 1, 0), tabs: own, active: Number.isInteger(p.active) ? at(p.active) : -1 };
+    return { name: str(p.name, 60).replace(/[\x00-\x1f\x7f]/g, ' ').trim(), root: str(p.root, 4096), accent: int(p.accent, 1, ACCENTS.length - 1, 0), uid: /^[0-9a-f]{32}$/.test(p.uid || '') ? p.uid : '', tabs: own, active: Number.isInteger(p.active) ? at(p.active) : -1 };
   }).filter((p) => p.tabs.length);
+  const uids = projs.map((p) => p.uid); // one id on two projects is not believed for either
+  projs.forEach((p) => { if (uids.indexOf(p.uid) !== uids.lastIndexOf(p.uid)) p.uid = ''; });
   const loose = out.map((_, i) => i).filter((i) => !claimed.has(i));
-  if (loose.length) { if (projs.length) projs[0].tabs.push(...loose); else projs.push({ name: '', root: '', accent: 0, tabs: loose, active: -1 }); }
+  // A project that is handed tabs it did not have is not the one the person switched to "don't ask" (trust.js): no id.
+  if (loose.length) { if (projs.length) { projs[0].tabs.push(...loose); projs[0].uid = ''; } else projs.push({ name: '', root: '', accent: 0, tabs: loose, active: -1 }); }
   return { active: Math.max(0, at(int(snap.active, 0, 1e6, 0))), tabs: out, projects: projs, migrated: snap.migrated === true };
 }
 let savedSession = '';
@@ -1736,6 +1840,8 @@ async function restoreSession() {
   try { snap = cleanSnapshot(await window.term.sessionLoad()); } catch {}
   if (!snap) return false;
   restoring = true;
+  const tourDir = localStorage.getItem('tour.dir'); // set while a tour was showing; used for this restore only
+  localStorage.removeItem('tour.dir');
   const prevRun = await window.term.journalPrevious().catch(() => null); // where things were (journal.js), by pane jid
   if (prevRun) journalInfo = { closed: prevRun.closed, savedAt: prevRun.savedAt };
   const jidMap = {}; // jid -> pane id now
@@ -1743,7 +1849,7 @@ async function restoreSession() {
     const made = []; // tab index in the snapshot -> the tab
     for (const sp of snap.projects) {
       const firstCwd = (snap.tabs[sp.tabs[0]].panes[0] || {}).cwd;
-      const pr = addProject({ name: sp.name, root: sp.root || firstCwd || HOME, accent: sp.accent || undefined });
+      const pr = addProject({ name: sp.name, root: sp.root || firstCwd || HOME, accent: sp.accent || undefined, uid: sp.uid });
       for (const ti of sp.tabs) {
         const t = snap.tabs[ti];
         const tab = await addTab(0, t.auto ? undefined : t.name, undefined, pr);
@@ -1752,9 +1858,12 @@ async function restoreSession() {
         for (const p of t.panes) {
           // What was running is offered back (a chip on the pane, one bar for all of them), never typed or started for you.
           // The pane keeps its journal id and, if it can, its old pane number: a brief that said "report to #3" stays right.
-          const before = p.jid && prevRun && prevRun.panes[p.jid];
+          // (The tour was still showing in this folder when Runcom closed: its practice agents are not offered back.)
+          const midTour = !!p.cwd && p.cwd === tourDir;
+          if (midTour && p.jid) window.term.journalDismiss(p.jid);
+          const before = !midTour && p.jid && prevRun && prevRun.panes[p.jid];
           const resume = before && before.resume && before.resume.typed ? before.resume : null;
-          const np = await addPane(tab, p.cwd || undefined, { accent: p.accent, name: p.name, was: resume ? '' : p.cmd, jid: p.jid, wantId: before && before.id ? before.id : undefined, resume });
+          const np = await addPane(tab, p.cwd || undefined, { accent: p.accent, name: p.name, was: resume || midTour ? '' : p.cmd, jid: p.jid, wantId: before && before.id ? before.id : undefined, resume });
           if (np && np.jid && np.id) jidMap[np.jid] = np.id;
         }
         const f = tab.panes[t.focused] || tab.panes[0];
@@ -1940,8 +2049,12 @@ function uniqueProjectName(name, except) {
 }
 // The first colour no open project uses; after seven, colours repeat in order.
 const freeAccent = () => [1, 2, 3, 4, 5, 6, 7].find((i) => !projects.some((p) => p.accent === i)) || (projects.length % 7) + 1;
-function addProject({ name, root, accent } = {}) {
+const newProjectUid = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+// uid: who this project is, for the person's "don't ask" switch (trust.js). Only a restored session passes one in: a
+// project opened, made or recreated gets a new one.
+function addProject({ name, root, accent, uid } = {}) {
   const pr = { id: ++projectCounter, root: root || HOME, lastTab: null };
+  pr.uid = uid && !projects.some((x) => x.uid === uid) ? uid : newProjectUid();
   pr.accent = Number.isInteger(accent) && accent > 0 && accent < ACCENTS.length ? accent : freeAccent();
   pr.name = uniqueProjectName(name || folderName(pr.root));
   projects.push(pr);
@@ -2017,7 +2130,10 @@ function setProjectAccent(pr, i) {
 // The chip's right-click menu (UX §8).
 async function projectMenu(pr = curProject) {
   if (!pr) return;
+  const setup = window.features?.use('setup'); // "Set up for agents": the offer, or ✓
+  const item = setup ? await setup.menuItem(pr.root).catch(() => null) : null;
   const pick = await window.term.menu([
+    ...(item ? [item, { type: 'separator' }] : []),
     { id: 'rename', label: 'Rename Project…' },
     { label: 'Colour', submenu: ACCENT_NAMES.slice(1).map((n, i) => ({ id: `accent:${i + 1}`, label: n, checked: pr.accent === i + 1 })) },
     { id: 'save', label: 'Save Project As…' },
@@ -2028,7 +2144,8 @@ async function projectMenu(pr = curProject) {
     { id: '', label: `${pr.name} · ${tilde(pr.root)} · ${plural(projectTabs(pr).length, 'tab')}`, enabled: false },
   ]);
   if (!pick || !projects.includes(pr)) return;
-  if (pick === 'rename') renameProject(pr);
+  if (pick === 'setup') setup.open(pr.root);
+  else if (pick === 'rename') renameProject(pr);
   else if (pick.startsWith('accent:')) setProjectAccent(pr, Number(pick.slice(7)));
   else if (pick === 'save') saveProjectAs(pr);
   else if (pick === 'close') askCloseProject(pr);
@@ -2148,6 +2265,7 @@ function newProjectFromTab(tab) {
   const p0 = tab.panes[0];
   const root = (p0 && ((p0.info && p0.info.cwd) || p0.startCwd)) || HOME;
   moveTabToProject(tab, addProject({ root }), { follow: true, say: true });
+  window.features?._projectOpened(root);
 }
 
 // Close every tab of a project, after one question if something is running in any of them (UX §3.7). Closing the
@@ -2293,6 +2411,7 @@ async function openProjectAt(dir, { newTab = false } = {}) {
       const other = projects.find((x) => x !== pr);
       notice(`"${pr.name}" opened as a new project. Your other work is still in "${other.name}": click the name at the top left to switch.`, false, 9000);
     } else notice(`Opened "${pr.name}" as a new project.`);
+    window.features?._projectOpened(dir);
   }
   saveSession();
   setTimeout(refreshInfo, 500);
@@ -2532,6 +2651,7 @@ function findTab(spec, project = curProject) {
 
 async function paneMenu(pane) {
   const others = tabs.filter((t) => t !== pane.tab);
+  const extra = window.features ? window.features._tileMenu(pane.id) : []; // modules
   const pick = await window.term.menu([
     { label: 'Move to Tab', submenu: [
       ...others.filter((t) => t.project === pane.tab.project).map((t) => ({ id: `move:${t.id}`, label: `${projectTabs(t.project).indexOf(t) + 1}  ${t.name}` })),
@@ -2544,6 +2664,7 @@ async function paneMenu(pane) {
       ]),
     ] },
     { id: 'zoom', label: pane.tab.zoomed === pane ? 'Unzoom Pane' : 'Zoom Pane' },
+    ...extra.map((it, i) => ({ id: `mod:${i}`, label: it.label })),
     { type: 'separator' },
     { id: 'close', label: 'Close Pane' },
   ]);
@@ -2551,6 +2672,7 @@ async function paneMenu(pane) {
   if (pick === 'move:new') movePane(pane, await addTab(0, undefined, undefined, pane.tab.project), { follow: true });
   else if (pick.startsWith('move:newin:')) { const pr = projects.find((x) => x.id === Number(pick.slice(11))); if (pr) movePane(pane, await addTab(0, undefined, undefined, pr), { follow: true }); }
   else if (pick.startsWith('move:')) movePane(pane, tabs.find((t) => t.id === Number(pick.slice(5))), { follow: true });
+  else if (pick.startsWith('mod:')) extra[Number(pick.slice(4))].run();
   else if (pick === 'zoom') toggleZoom(pane);
   else if (pick === 'close') askClosePane(pane);
 }
@@ -2825,6 +2947,31 @@ const control = {
   }))),
   read: async (a) => ({ text: await paneText(ctlPane(a.id), a.lines) }),
   bracketed: (a) => ctlPane(a.id).term.modes.bracketedPasteMode,
+  // The screen cell by cell, for telling typed text from a program's dim placeholder (features/park/rules.js).
+  cells: (a) => {
+    const t = ctlPane(a.id).term;
+    const b = t.buffer.active;
+    const rows = [];
+    const cell = b.getNullCell();
+    for (let y = b.baseY; y < b.baseY + t.rows; y++) {
+      const line = b.getLine(y);
+      const row = { text: [], dim: '', inverse: '' };
+      for (let x = 0; line && x < t.cols; x++) {
+        line.getCell(x, cell);
+        row.text.push(cell.getChars() || ' ');
+        row.dim += cell.isDim() ? '1' : '0';
+        row.inverse += cell.isInverse() ? '1' : '0';
+      }
+      rows.push(row);
+    }
+    return rows;
+  },
+  // A program that was ended may leave its modes on: mouse reporting, the other screen, the keyboard protocol, no cursor.
+  resetModes: (a) => new Promise((done) => {
+    const t = ctlPane(a.id).term;
+    const alt = t.buffer.active.type === 'alternate';
+    t.write(`${alt ? '\x1b[?1049l' : ''}\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?1004l\x1b[<u\x1b[>4;0m\x1b[?1l\x1b>\x1b[?25h\x1b[0m`, () => done(true));
+  }),
   // Show which panes are being driven, and by whom.
   flash: (a) => a.ids.forEach((id) => {
     const p = byId.get(id);
@@ -2919,7 +3066,8 @@ const control = {
       project = projects.find((pr) => pr.name === a.project) || projects.find((pr) => pr.name.toLowerCase() === String(a.project).toLowerCase());
       if (!project) { project = addProject({ name: a.project, root: a.cwd || HOME }); if (before) switchTab(before); }
     }
-    const report = (tab, ids, names, reused) => ({ ids, names, project: tab.project.name, tab: tab.name, reused: !!reused, requested: count, opened: ids.length, notOpened: count - ids.length, limit: NEW_MAX, tabPanes: tab.panes.length });
+    let failed = ''; // why a tile got no shell: the ids that did open are still reported
+    const report = (tab, ids, names, reused) => ({ failed, ids, names, project: tab.project.name, tab: tab.name, reused: !!reused, requested: count, opened: ids.length, notOpened: count - ids.length, limit: NEW_MAX, tabPanes: tab.panes.length });
     if (a.tab || (project && !projectTabs(project).length)) {
       // No project named: the CALLER's project, whatever the person is looking at. (A caller outside any pane, such as
       // a script in another terminal, has none: then the one showing.)
@@ -2932,22 +3080,24 @@ const control = {
         const tab = same[0];
         const ids = [];
         const names = [];
-        for (let i = 0; i < Math.min(count, NEW_MAX); i++) { const name = nameFor(); names.push(name); ids.push((await addPane(tab, a.cwd, name ? { name } : {})).id); }
+        for (let i = 0; i < Math.min(count, NEW_MAX) && !failed; i++) { const name = nameFor(); const p = await addPane(tab, a.cwd, name ? { name } : {}); if (p.id) { names.push(name); ids.push(p.id); } else failed = p.failed; }
         if (focused && focused.alive && tab === cur) setFocus(focused);
         saveSession();
         return report(tab, ids, names, true);
       }
       const tab = await addTab(Math.min(count, NEW_MAX), typeof a.tab === 'string' ? a.tab : undefined, a.cwd, home);
-      tab.panes.forEach((p) => setName(p, nameFor()));
+      const made = tab.panes.filter((p) => p.id);
+      failed = (tab.panes.find((p) => p.failed) || {}).failed || '';
+      made.forEach((p) => setName(p, nameFor()));
       if (before && tabs.includes(before)) switchTab(before); // don't pull the person away from what they're looking at
       saveSession();
-      return report(tab, tab.panes.map((p) => p.id), tab.panes.map((p) => p.name), false);
+      return report(tab, made.map((p) => p.id), made.map((p) => p.name), false);
     }
     const from = caller;
     const tab = project && !(from && from.tab.project === project) ? shownTab(project) : from ? from.tab : cur;
     const ids = [];
     const names = [];
-    for (let i = 0; i < Math.min(count, NEW_MAX); i++) { const name = nameFor(); names.push(name); ids.push((await addPane(tab, a.cwd, name ? { name } : {})).id); }
+    for (let i = 0; i < Math.min(count, NEW_MAX) && !failed; i++) { const name = nameFor(); const p = await addPane(tab, a.cwd, name ? { name } : {}); if (p.id) { names.push(name); ids.push(p.id); } else failed = p.failed; }
     if (focused && focused.alive && tab === cur) setFocus(focused); // the new pane must not steal the keyboard
     return report(tab, ids, names, false);
   },
@@ -2959,7 +3109,7 @@ const control = {
   projects: () => projects.map((pr, i) => {
     const ts = projectTabs(pr);
     const ps = ts.flatMap((t) => t.panes.filter((p) => p.id && p.alive));
-    return { projectId: pr.id, index: i + 1, name: pr.name, root: pr.root, colour: ACCENT_NAMES[pr.accent] || '', shown: pr === curProject,
+    return { projectId: pr.id, uid: pr.uid, index: i + 1, name: pr.name, root: pr.root, colour: ACCENT_NAMES[pr.accent] || '', shown: pr === curProject,
       tabs: ts.map((t) => t.name), panes: ps.map((p) => p.id), needsYou: ps.filter(isWaiting).map((p) => p.id) }; // waiting for you: needs you or failed (the one rule)
   }),
   projectSetup: async (a) => {
@@ -3112,7 +3262,7 @@ var ovState = { // var (not const): renderSide/updateAttention may run before th
   collapsed: new Set(), // "p<projectId>" / "t<tabId>" groups folded in the panel
   project: null, // only this project's panes (set by a click on its chip in the status strip); null: all
 };
-const OV_ORDER = { needs: 0, error: 1, working: 2, running: 3, done: 4, prompt: 5 };
+const OV_ORDER = { needs: 0, error: 1, stopped: 2, working: 3, running: 4, done: 5, prompt: 6 };
 const OV_FILTERS = [['all', 'All'], ['needs', 'Waiting'], ['working', 'Working'], ['done', 'Done'], ['drivers', 'Drivers']];
 
 // 45s, 12m, 1h 4m, 2d
@@ -3134,11 +3284,12 @@ function ovIds(ids, home) {
 }
 
 // Everything a row shows about pane p (SPEC §4).
-// A pane's state as the Overview names it (needs | error | working | done | running | prompt), and its chip text.
+// A pane's state as the Overview names it (needs | error | stopped | working | done | running | prompt), and its chip text.
 function ovKind(p, st = currentStatus(p)) {
   const i = p.info || {};
   if (st && st.cls === 'needs_input') return { kind: 'needs', chip: st.label };
   if (st && st.cls === 'failed') return { kind: 'error', chip: '✗ error' };
+  if (st && st.cls === 'stopped') return { kind: 'stopped', chip: st.label };
   if (st && st.cls === 'working') return { kind: 'working', chip: st.label };
   if (st && st.cls === 'done') return { kind: 'done', chip: '✓ done' };
   if (i.busy) return { kind: 'running', chip: '▶ running' };
@@ -3150,14 +3301,15 @@ function overviewRow(p) {
   const i = p.info || {};
   const { kind, chip } = ovKind(p, st);
   // time in this state: the program's own report, else when its foreground program started or ended
-  const since = st && !p.note && top ? top.at : p.busySince || 0;
+  const src = stateSource(p, st);
+  const since = (src && src.at) || (st && !p.note && top ? top.at : p.busySince || 0);
   const program = i.busy ? cmdName(i.cmd) : 'shell';
   const d = p.drivenBy && byId.get(p.drivenBy);
   const driven = d && d.alive ? `⌁ driven by #${d.id}${d.tab.project !== p.tab.project ? ` ${d.tab.project.name}` : ''}` : '';
   const driving = p.driving && p.driving.size && p.el.classList.contains('driver') ? ovIds(p.driving, p.tab.project) : '';
   return {
     p, kind, chip, since,
-    age: since ? `${ovAge(Date.now() - since)}${kind === 'done' ? ' ago' : ''}` : '',
+    age: [since ? `${ovAge(Date.now() - since)}${kind === 'done' ? ' ago' : ''}` : '', src && src.words].filter(Boolean).join(' · '),
     who: `#${p.id}${p.name ? ` ${p.name}` : ''} · ${program}`,
     where: `${p.tab.project.name} › ${p.tab.name}${p.where ? `  ·  ${p.where}` : ''}${i.branch ? ` ⎇ ${i.branch}` : ''}`,
     doing: (st && st.text) || p.title || '',
@@ -3652,6 +3804,7 @@ function renderStatusSummary() {
   const SUMMARY_ORDER = [
     ['needs_input', 's-need', (k) => `● ${k} need${k === 1 ? 's' : ''} you`],
     ['failed', 's-err', (k) => `✗ ${k} error${k === 1 ? '' : 's'}`],
+    ['stopped', 's-stop', (k) => `? ${k} stopped early?`],
     ['working', 's-work', (k) => `… ${k} working`],
     ['done', 's-done', (k) => `✓ ${k} done`],
   ];
@@ -3669,6 +3822,7 @@ function renderStatusSummary() {
 function renderTabNeeds() {
   for (const t of tabs) {
     const k = waitingCounts(t.panes).total; // the one rule
+    t.el.classList.toggle('stopped-early', t.panes.some((p) => p.attn === 'stopped')); // never the "done" tick
     const name = t.el.querySelector('.tab-name'); // the count is drawn by its ::after, and attr() reads that element
     for (const el of [t.el, name]) if (el) { if (k) el.dataset.need = k; else delete el.dataset.need; }
     t.el.title = k ? `${t.name}: ${k === 1 ? '1 pane is' : `${k} panes are`} waiting for you` : '';
@@ -4278,12 +4432,12 @@ function showWelcome() {
   const card = frOverlay('welcome', `
     <div class="fr-hello">Welcome to Runcom</div>
     <h2 id="fr-welcome-h">Get more done with Claude, without getting lost.</h2>
-    <p class="fr-lead">Start with one Claude. When you want two things done at once, add a helper. Runcom tells you whenever one needs you.</p>
+    <p class="fr-lead">Start with one Claude. When you want two things done at once, add a helper. Runcom tells you when one says it needs you.</p>
     <button class="fr-opt fr-primary" data-act="open"><span class="fr-ic">▶</span><span class="fr-tx"><b>Pick a folder to work in</b>Runcom opens a terminal there. Type claude to start Claude.</span><kbd>↵</kbd></button>
-    <button class="fr-opt" data-act="demo"><span class="fr-ic">◆</span><span class="fr-tx"><b>Show me around (3 minutes)</b>A practice run in a small folder (~/Runcom Demo) that Runcom makes for you. Runcom tells you what it will do before it starts.</span></button>
+    <button class="fr-opt" data-act="demo"><span class="fr-ic">◆</span><span class="fr-tx"><b>Show me around (3 minutes)</b>A practice run in a new folder that Runcom makes. No AI or account needed.</span></button>
     <div class="fr-alt"><button class="fr-link" data-act="term">Just give me a terminal</button><kbd>esc</kbd></div>
     <div class="fr-old" role="status" hidden>Your Claude Code is a little old, so Runcom can’t show what each Claude is doing. Updating it fixes that.</div>
-    <div class="fr-foot"><span>Runcom itself sends nothing anywhere. Bring this back any time: Help › Welcome to Runcom.</span></div>`,
+    <div class="fr-foot"><span>Runcom’s own code sends nothing over the network. Bring this back any time: Help › Welcome to Runcom.</span></div>`,
   { label: 'fr-welcome-h', className: 'fr-welcome', onEsc: () => frWelcomeAct('term') });
   frArrows(card, '.fr-opt');
   card.el.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => frWelcomeAct(b.dataset.act)));
@@ -4411,29 +4565,25 @@ function demoRequest(d) {
   const t = d.tests.id, o = d.docs.id;
   const who = d.agent === FR_STANDIN ? 'an agent' : d.agent;
   return `Use the other panes. In pane #${t} (tests), start ${who} and have it run the tests and fix the bug that makes them fail (briefs/fix-test.txt is a ready brief). `
-    + `In pane #${o} (docs), start ${who} and have it write docs/cart.md (briefs/write-docs.txt). Wait for both and tell me what changed.`;
+    + `In pane #${o} (docs), start ${who} and have it write docs/cart.md (briefs/write-docs.txt). Wait for both and tell me what changed.`
+    + (d.agent === FR_STANDIN ? '' : ` Use only panes #${t} and #${o}; do not read any other pane.`); // a real agent looked at the person's own pane
 }
 
 // The consent screen: what opens, where it writes, what it spends. Resolves to the agent's name, or null.
 async function demoConsent() {
   const list = await frDetectAgents();
   const found = list.filter((a) => a.found && (a.name === 'claude' || a.name === 'codex'));
-  const choices = [...found.map((a) => a.name), FR_STANDIN];
+  const choices = [FR_STANDIN, ...found.map((a) => a.name)];
   let agent = choices[0];
   return new Promise((resolve) => {
     let done = false;
     const finish = (v) => { if (done) return; done = true; card.close(!!v); resolve(v); };
     const card = frOverlay('fr-demo', `
-      <h2 id="fr-demo-h">Try it with agents</h2>
-      <p>Runcom opens a project called <b>Runcom Demo</b> with three panes in <code>~/Runcom Demo</code>, a tiny sample project with a bug that fails its tests and a missing docs page.</p>
-      <ol class="fr-steps">
-        <li><span class="fr-no">1</span><span>An agent starts in the <b>driver</b> pane, with a request typed in for you. You press ↵.</span></li>
-        <li><span class="fr-no">2</span><span>It hands work to <b>tests</b> and <b>docs</b>, and waits for them. Runcom asks you before it lets the driver type there.</span></li>
-        <li><span class="fr-no">3</span><span>You answer whatever they ask (<kbd>⌘J</kbd> takes you there) and get a summary back.</span></li>
-      </ol>
-      <div class="fr-agent" role="radiogroup" aria-label="Agent"><span class="fr-lab">Agent</span>${choices.map((c) => `<button class="fr-ch" role="radio" data-agent="${frEsc(c)}">${c === FR_STANDIN ? 'scripted stand-in' : frEsc(c)}</button>`).join('')}</div>
+      <h2 id="fr-demo-h">Show me around</h2>
+      <p>Runcom makes a small practice folder, <code>~/Runcom Demo</code>, with three panes. One pane asks the other two to fix a bug and write a page. You press Return to begin and give Runcom your permission. If an agent asks something, a card says which key.</p>
+      <div class="fr-agent" role="radiogroup" aria-label="Agent"><span class="fr-lab">Agent</span>${choices.map((c) => `<button class="fr-ch" role="radio" data-agent="${frEsc(c)}">${c === FR_STANDIN ? 'Practice run: no AI, no account' : frEsc(c)}</button>`).join('')}</div>
       <div class="fr-warn-box"><span>⚠</span><span class="fr-cost"></span></div>
-      <div class="fr-ft"><span class="fr-sp"></span><button class="fr-sbtn" data-act="cancel">Cancel</button><button class="fr-pbtn" data-act="start">Start the demo ↵</button></div>`,
+      <div class="fr-ft"><span class="fr-sp"></span><button class="fr-sbtn" data-act="cancel">Cancel</button><button class="fr-pbtn" data-act="start">Start ↵</button></div>`,
     { label: 'fr-demo-h', className: 'fr-demo', onEsc: () => finish(null) });
     const draw = () => {
       card.el.querySelectorAll('.fr-ch').forEach((b) => { const on = b.dataset.agent === agent; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
@@ -4464,6 +4614,8 @@ async function startDemo() {
   setName(tests, free('tests'));
   setName(docs, free('docs'));
   demo = { tab, dir, agent, driver, tests, docs, seen: new Set(), shown: 0, typed: false, enterAt: 0, coach: null, timer: null, ended: false };
+  demoOverviewAway();
+  localStorage.setItem('tour.dir', dir);
   driver.term.onData((d) => { if (demo && demo.driver === driver && demo.typed && d.includes('\r') && !demo.enterAt) { demo.enterAt = Date.now(); demoWatchSilence(); } });
   demo.timer = setInterval(demoTick, 400);
   demoProgress();
@@ -4474,15 +4626,14 @@ async function startDemo() {
   if (agent === FR_STANDIN) {
     window.term.write(driver.id, `${shellQuote(`${dir}/demo-agent`)} driver ${tests.id} ${docs.id}\r`); // absolute path, so a profile that cd's elsewhere still finds it // the request is typed when it says it is ready (idle)
   } else {
-    // runcom init writes the Runcom note into AGENTS.md / CLAUDE.md of the scratch folder, so the agent knows.
-    window.term.write(driver.id, `runcom init && ${agent}\r`);
+    window.term.write(driver.id, `${agent}\r`); // the folder is set up already (main.js demo:create)
   }
   demoCoach(0);
   setTimeout(saveSession, 500);
 }
 // Type the request into the driver, without Enter.
 function demoTypeRequest() {
-  if (!demoAlive() || !demo.driver.alive || !demo.driver.id) return;
+  if (!demoAlive() || !demo.driver.alive || !demo.driver.id || demoQuestion(demo.driver)) return;
   window.term.write(demo.driver.id, demoRequest(demo));
   demo.typed = true;
   demo.driver.term.focus();
@@ -4490,10 +4641,10 @@ function demoTypeRequest() {
 }
 // No state report 60 s after the request was sent: badges won't appear with this agent. The demo still works.
 function demoWatchSilence() {
+  const at = demo.enterAt;
   setTimeout(() => {
-    if (!demoAlive() || demo.seen.has(2) || demo.ended) return;
-    demo.silent = true;
-    if (demo.shown < 2) demoCoach('silent');
+    if (!demoAlive() || demo.ended || demo.enterAt !== at || demo.agent === FR_STANDIN || demo.reported) return;
+    if (demo.coachStep === 0) demoCoach('silent');
   }, 60000);
 }
 // A real event: tick its step in the status line and show its coach mark (never an earlier one after a later one).
@@ -4510,12 +4661,18 @@ function demoEvent(n, pane) {
 function demoStatusHook(p) {
   if (!demo || !demo.tab || p.tab !== demo.tab) return;
   const st = currentStatus(p);
+  if (p === demo.driver && p.proto) demo.reported = true;
   if (p === demo.driver && demo.agent === FR_STANDIN && !demo.typed && p.proto === 'idle') demoTypeRequest();
-  if (!st) return;
+  if (!st) return demoCoachRefresh();
+  // A request the person typed themselves counts as sent too.
+  if (p === demo.driver && st.cls === 'working' && !demo.enterAt) demo.enterAt = Date.now();
+  // A question before the request is sent is a start-up question (trust this folder), not step 3: step 0 handles it.
+  const startUp = p === demo.driver && !demo.enterAt && !demo.seen.size;
   if (st.cls === 'working' && p !== demo.driver) demoEvent(2, p);
-  if (st.cls === 'needs_input') demoEvent(3, p);
-  if (st.cls === 'done' && p === demo.driver) demoEvent(4, p);
+  if (st.cls === 'needs_input' && !startUp) demoEvent(3, p);
+  if (st.cls === 'done' && p === demo.driver && !startUp) demoEvent(4, p);
   if (st.cls === 'failed' && p === demo.driver && !demo.seen.has(1) && demo.coachStep !== 'failed' && !demo.ended) demoCoach('failed');
+  demoCoachRefresh();
 }
 function demoDriverHook(a) {
   if (!demo || !demo.tab) return;
@@ -4524,39 +4681,134 @@ function demoDriverHook(a) {
 }
 
 // The coach mark: anchored to an element, read out politely, moved with the layout, hidden outside the demo tab.
+// Every card: one thing to do, the key named, and what happens next. All the wording is here.
+const K = (k) => `<kbd>${k}</kbd>`;
+const AFTER_SEND = 'Runcom then asks your permission, maybe more than once. Each time, click the button that starts with <b>“Let it”</b>. (The first time, click <b>I understand</b> before that.) Do not press Return there: it means Not now.';
+const TOUR_TEXT = {
+  starting: (who) => `<b>${who} is starting.</b> Press nothing: the next card comes by itself.`,
+  // start-up questions, asked in the driver pane before the request is sent
+  trustDown: () => `<b>Press the Down arrow (${K('↓')}), then ${K('Return')}.</b> That chooses “Yes, I trust this folder”. It is safe: Runcom made this folder just now. Return alone would choose “No” and close Claude.`,
+  trustYes: () => `<b>Press ${K('Return')}.</b> “Yes, I trust this folder” is chosen. It is safe: Runcom made this folder just now.`,
+  trustCodex: () => `<b>Press ${K('Return')}.</b> That trusts the folder. It is safe: Runcom made this folder just now.`,
+  startOther: (n) => `<b>Pane #${n} has a start-up question.</b> Answer it with the keys it shows, then press ${K('Return')}.`,
+  type: () => `<b>Click “Type the request”.</b> It is typed for you but not sent.`,
+  send: () => `<b>Press ${K('Return')} to send the request.</b> ${AFTER_SEND}`,
+  sent: () => `<b>Sent.</b> ${AFTER_SEND}`,
+  closed: (who) => `<b>${who} has closed. Click “Start it again”.</b> Then press ${K('↓')} and ${K('Return')} to trust the folder.`,
+  failed: () => `<b>Nothing was done, because permission was not given.</b> Wait one minute, then click <b>Try again</b> and choose the button that starts with <b>Let it</b>.`,
+  silent: () => `<b>Your agent isn’t reporting its state, so badges won’t appear.</b> Click “Finish” to end the tour. ${K('⌘J')} and ${K('⌘↵')} still work.`,
+  watch: () => `<b>Watch.</b> The left pane is asking the other two to work. If Runcom asks your permission, click the button that starts with <b>“Let it”</b>. Otherwise press nothing.`,
+  answered: () => `<b>Answered.</b> If Runcom asks your permission, click the button that starts with <b>“Let it”</b>. Otherwise wait: the next card comes by itself.`,
+  jump: (n) => `<b>Press ${K('⌘J')}</b> (hold Command, press J). It takes you to pane #${n}, which has a question.`,
+  askYn: (n) => `<b>Press ${K('y')} to say yes.</b> Pane #${n} then writes one page in the practice folder.`,
+  askOnce: () => `<b>Press ${K('1')}</b> (yes, this once; ${K('Esc')} refuses).`,
+  askCodex: () => `<b>Press ${K('y')}</b> (yes, this once; ${K('Esc')} refuses).`,
+  askOther: (n) => `<b>Answer pane #${n}.</b> Use the keys its question shows, then press ${K('Return')}.`,
+  done: () => `<b>Done: the bug is fixed and the page is written.</b> Press ${K('⌘ and Return')} to make this pane big.`,
+  zoomed: () => `<b>This is zoom. The other panes are listed on the right.</b> Press ${K('⌘ and Return')} again to go back, then click <b>Finish</b>.`,
+  back: () => `<b>You are back. Click “Finish”.</b>`,
+};
+// The visible bottom of a pane's screen, now.
+function demoScreen(p) {
+  const b = p.term.buffer.active;
+  const out = [];
+  for (let i = b.baseY; i < b.baseY + p.term.rows; i++) { const l = b.getLine(i); if (l) out.push(l.translateToString(true)); }
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  return out.slice(-24).join('\n');
+}
+// Which question is on this pane's screen? The keys differ: Claude Code's trust question has "No, exit" highlighted.
+function demoQuestion(p) {
+  const d = demo;
+  const text = demoScreen(p);
+  if (d.agent === FR_STANDIN) return /Allow edit to[\s\S]*$/.test(text) ? 'yn' : '';
+  if (/Yes, I trust|Yes, proceed/.test(text) && /No, exit/.test(text)) return /[❯>]\s*(\d\.\s*)?No, exit/.test(text) ? 'trustDown' : 'trustYes';
+  if (d.agent === 'codex' && /Trust this folder\?/i.test(text)) return 'trustCodex';
+  if (d.agent === 'claude' && /Do you want to (proceed|make this edit|create|overwrite|allow)/i.test(text)) return 'askOnce';
+  if (d.agent === 'codex' && /Would you like to (run the following command|make the following edits)|Do you want to approve/i.test(text)) return 'askCodex';
+  return '';
+}
+// The demo pane that is waiting for the person now (the focused one first).
+function demoAsker() {
+  const w = waitingPanes().filter((p) => p.tab === demo.tab && p.attn === 'needs_input');
+  return w.find((p) => cur && p === cur.focused) || w[0] || null;
+}
+// Ready for the request: it said it is idle, or shows its input screen, or (an agent that reports nothing) it has been
+// running a while. Never while it asks something.
+function demoAgentReady() {
+  const p = demo.driver;
+  const st = currentStatus(p);
+  if (!demo.agentRan || !p.info || !p.info.busy || (st && st.cls === 'needs_input') || demoQuestion(p)) return false;
+  return p.proto === 'idle' || /\? for shortcuts|shift\+tab to cycle/i.test(demoScreen(p)) || Date.now() - demo.agentSince > 15000;
+}
+// "Type the request": what runs there is read again at the click.
+async function demoTypeClicked() {
+  await refreshInfo();
+  if (demoAlive() && demoAgentReady()) demoTypeRequest();
+  else demoCoachRefresh();
+}
+function demoRestartAgent() {
+  if (!demoAlive() || !demo.driver.alive) return;
+  demo.agentRan = false;
+  window.term.write(demo.driver.id, `${demo.agent}\r`);
+  setFocus(demo.driver);
+  demo.driver.term.focus();
+}
+
+// Permission was refused: ask again (it is asked again after a minute).
+function demoTryAgain() {
+  if (!demoAlive() || !demo.driver.alive) return;
+  demo.enterAt = 0;
+  demo.typed = false;
+  demo.coachStep = 0;
+  demo.driver.records.clear(); // the refusal's "error" would bring the same card straight back
+  renderStatus(demo.driver);
+  if (demo.agent === FR_STANDIN) window.term.write(demo.driver.id, `${shellQuote(`${demo.dir}/demo-agent`)} driver ${demo.tests.id} ${demo.docs.id}\r`);
+  else demoTypeClicked();
+  demoCoach(0);
+  setFocus(demo.driver);
+  demo.driver.term.focus();
+}
 function demoCoachContent(step) {
   const d = demo;
-  const t = `#${d.tests.id}`, o = `#${d.docs.id}`;
+  const who = frEsc(d.agent === FR_STANDIN ? 'The driver' : FR_AGENTS[d.agent] || d.agent);
+  const onDriver = () => d.driver.el;
   if (step === 0) {
-    if (d.agent === FR_STANDIN) return { title: 'Start', html: d.typed ? '<b>Press ↵ to send it.</b> The request is typed into the driver pane for you. Then watch the badges in the panes’ title bars.' : '<b>The driver is starting.</b> The request is typed in for you in a moment.', anchor: () => d.driver.el };
-    return {
-      title: 'Start',
-      html: d.typed ? '<b>Press ↵ to send it.</b> Then watch the badges in the panes’ title bars.'
-        : `<b>${frEsc(FR_AGENTS[d.agent] || d.agent)} is starting in the driver pane.</b> Answer any start-up question it asks first. When it is ready for input, type the request: nothing is sent until you press ↵.`,
-      button: d.typed ? null : ['Type the request', demoTypeRequest],
-      anchor: () => d.driver.el,
-    };
+    const card = (key, extra) => ({ title: 'Start', html: TOUR_TEXT[key](key.startsWith('start') && key !== 'starting' ? d.driver.id : who), anchor: onDriver, beside: d.driver, ...extra });
+    if (d.enterAt) return card('sent');
+    if (d.agent === FR_STANDIN) return card(d.typed ? 'send' : 'starting');
+    if (d.agentRan && d.driver.info && !d.driver.info.busy) return card('closed', { button: ['Start it again', demoRestartAgent] });
+    const q = demoQuestion(d.driver);
+    if (q.startsWith('trust')) return card(q);
+    if (currentStatus(d.driver) && currentStatus(d.driver).cls === 'needs_input') return card('startOther');
+    if (d.typed) return card('send');
+    return demoAgentReady() ? card('type', { button: ['Type the request', demoTypeClicked] }) : card('starting');
   }
-  if (step === 'failed') return { title: 'Start', html: `<b>The driver could not start the workers.</b> If you chose Don’t Allow, nothing was done in the other panes. To try again, type <code>${frEsc(shellQuote(`${d.dir}/demo-agent`))} driver ${d.tests.id} ${d.docs.id}</code> in the driver pane${d.agent === FR_STANDIN ? '' : ', or ask your agent again'}.`, anchor: () => d.driver.el };
-  if (step === 'silent') return { title: 'Step 2 of 4', html: '<b>Your agent isn’t reporting its state, so badges won’t appear.</b> Update it (Claude Code ≥ 2.1.295, Codex ≥ 0.163) to see them. The demo still works.', anchor: () => d.driver.el };
+  if (step === 'failed') return { title: 'Start', html: TOUR_TEXT.failed(), button: ['Try again', demoTryAgain], anchor: onDriver };
+  if (step === 'silent') return { title: 'Watch', html: TOUR_TEXT.silent(), button: ['Finish', demoEndCard], anchor: onDriver };
   const p = (d.anchorPane && d.anchorPane[step]) || d.driver;
-  if (step === 1) return { title: 'Step 1 of 4', html: `<b>◆ This pane is the driver.</b> It is directing ${t} and ${o}. Runcom asked you before it let the driver type there.`, anchor: () => p.el.querySelector('.driver-badge') };
-  if (step === 2) return { title: 'Step 2 of 4', html: '<b>Each pane says what it’s doing.</b> The badge comes from the program itself, so it works the same for Claude Code, Codex and this demo.', anchor: () => p.el.querySelector('.status-chip') };
-  if (step === 3) return { title: 'Step 3 of 4', html: demoAskHtml(p), anchor: () => p.el.querySelector('.status-chip'), live: () => demoAskHtml(p) };
-  return { title: 'Step 4 of 4', html: '<b>Done.</b> Press <kbd>⌘↵</kbd> on the driver to zoom in and see the other panes listed down the side.', button: ['Finish', demoEndCard], anchor: () => p.el.querySelector('.status-chip') };
-}
-// Step 3's text says only what is true now: ⌘J is offered when another pane is waiting; when you are already in the pane that
-// asks, it says to answer here; when nothing waits any more (it was answered), it says so.
-function demoAskHtml(p) {
-  const d = demo;
-  const st = currentStatus(p);
-  const asks = `Pane #${p.id}${st && st.text ? ` asks: “${frEsc(st.text)}”` : ' asks you something'}`;
-  const yn = d.agent === FR_STANDIN ? ' (y or n)' : '';
-  const waiting = waitingPanes();
-  const here = cur && cur.focused;
-  if (!waiting.length) return `<b>That question has been answered.</b> Pane #${p.id} is working again. Next to come: a pane that needs you shows <b>● needs you</b>, and <kbd>⌘J</kbd> takes you to it.`;
-  if (waiting.length === 1 && waiting[0] === here) return `<b>An agent is asking you something.</b> ${asks}. You are already in that pane: answer as you normally would${yn}. The driver waits for you.`;
-  return `<b>An agent is asking you something.</b> ${asks}. Press <kbd>⌘J</kbd> to jump there, then answer as you normally would${yn}. The driver waits for you.`;
+  // Steps 1 and 2 are one card that stays until a pane needs you.
+  if (step === 1 || step === 2) return { title: 'Watch', html: TOUR_TEXT.watch(), anchor: () => d.driver.el.querySelector('.pane-bar') };
+  if (step === 3) {
+    const a = demoAsker();
+    if (!a) return { title: 'Answer', html: TOUR_TEXT.answered(), anchor: () => p.el.querySelector('.pane-bar') };
+    let key = 'jump';
+    let hold = false; // the pane says it asks before its question is drawn: wait a moment for it
+    if (cur && cur.focused === a) {
+      const q = demoQuestion(a);
+      key = q === 'yn' ? 'askYn' : q.startsWith('trust') ? q : q || 'askOther';
+      if (q) d.unread = null;
+      else {
+        if (!d.unread || d.unread.id !== a.id) d.unread = { id: a.id, at: Date.now() };
+        hold = Date.now() - d.unread.at < 1000;
+      }
+    }
+    return { title: 'Answer', hold, html: TOUR_TEXT[key](a.id), anchor: () => a.el.querySelector('.status-chip'), beside: a };
+  }
+  if (d.driver.tab.zoomed) d.zoomedOnce = true;
+  const chip = () => { const c = p.el.querySelector('.status-chip'); return c.getClientRects().length ? c : p.el.querySelector('.pane-bar'); };
+  if (d.zoomedOnce && !d.driver.tab.zoomed) return { title: 'Done', html: TOUR_TEXT.back(), noSkip: true, button: ['Finish', demoEndCard], anchor: chip };
+  if (!d.zoomedOnce) return { title: 'Done', html: TOUR_TEXT.done(), noSkip: true, anchor: chip };
+  return { title: 'Done', html: TOUR_TEXT.zoomed(), noSkip: true, button: ['Finish', demoEndCard], anchor: () => (d.driver.tab.zoomed && d.driver.tab.side) || chip(), beside: d.driver.tab.zoomed ? { el: d.driver.tab.side } : null };
 }
 function demoCoach(step) {
   if (!demoAlive()) return;
@@ -4564,16 +4816,10 @@ function demoCoach(step) {
   demo.coachStep = step;
   if (demo.coach) demo.coach.remove();
   if (demo.ring) demo.ring.remove();
-  const c = demoCoachContent(step);
   const el = document.createElement('div');
   el.className = 'fr-coach';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-live', 'polite');
-  el.innerHTML = `<div class="fr-ct"><span>${frEsc(c.title)}</span><button class="fr-x" aria-label="End the tour">✕</button></div><div class="fr-cb">${c.html}</div>
-    <div class="fr-cf"><span class="fr-sp"></span><button class="fr-link" data-act="skip">Skip tour</button>${c.button ? `<button class="fr-pbtn" data-act="go">${frEsc(c.button[0])}</button>` : ''}</div>`;
-  el.querySelector('.fr-x').addEventListener('click', demoSkip);
-  el.querySelector('[data-act="skip"]').addEventListener('click', demoSkip);
-  if (c.button) el.querySelector('[data-act="go"]').addEventListener('click', c.button[1]);
   // Esc ends the tour. Nothing else is swallowed: a shortcut the tour asks for (⌘J, ⌘↵, ⌘P) must work while it is showing.
   el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); demoSkip(); } });
   // The coach never keeps the keyboard: a click on it (or on a button in it) leaves focus where it was, or puts it back in the shell.
@@ -4584,15 +4830,49 @@ function demoCoach(step) {
   document.body.append(ring, el);
   demo.coach = el;
   demo.ring = ring;
-  demo.anchor = c.anchor;
-  demo.live = c.live || null;
   demoCoachRefresh();
 }
+function demoCoachRender(c) {
+  const el = demo.coach;
+  const html = `<div class="fr-ct"><span>${frEsc(c.title)}</span><button class="fr-x" aria-label="End the tour">✕</button></div><div class="fr-cb">${c.html}</div>
+    <div class="fr-cf"><span class="fr-sp"></span>${c.noSkip ? '' : '<button class="fr-link" data-act="skip">Skip tour</button>'}${c.button ? `<button class="fr-pbtn" data-act="go">${frEsc(c.button[0])}</button>` : ''}</div>`;
+  if (el.dataset.html === html) return;
+  el.dataset.html = html;
+  el.innerHTML = html;
+  el.querySelector('.fr-x').addEventListener('click', demoSkip);
+  if (!c.noSkip) el.querySelector('[data-act="skip"]').addEventListener('click', demoSkip);
+  if (c.button) el.querySelector('[data-act="go"]').addEventListener('click', c.button[1]);
+}
+// While the tour shows, the screen is quiet: the card and the one thing it points at (the pane's own badge). The toolbar,
+// project strip, tab, status line and module entries that would say the same are hidden until the tour ends or the
+// person looks elsewhere. Modules need to do nothing: style.css does it from this one class.
+function demoQuiet() {
+  const on = !!(demo && demo.coach && !demo.ended && demoAlive() && demo.tab === cur);
+  if (document.documentElement.classList.contains('tour-running') === on) return;
+  document.documentElement.classList.toggle('tour-running', on);
+  setTimeout(() => allPanes().filter(stoppedEarly).forEach((p) => renderStatus(p)), 0); // hidden for the tour, back after it
+  if (on) demoOverviewAway(); else demoOverviewBack();
+  if (cur) requestAnimationFrame(() => cur.panes.forEach(safeFit)); // the strip came or went
+}
+// The Overview is closed for the tour and put back after it; the saved preference is not changed.
+function demoOverviewAway() {
+  if (!ovState.open) return;
+  demo.ovWas = true;
+  setOverview(false);
+  localStorage.setItem('ov.open', '1');
+}
+function demoOverviewBack() {
+  if (!demo || !demo.ovWas) return;
+  demo.ovWas = false;
+  if (!ovState.open) setOverview(true);
+}
 function demoCoachRefresh() {
+  demoQuiet();
   if (!demo || !demo.coach) return;
-  if (demo.live) { const body = demo.coach.querySelector('.fr-cb'); const html = demo.live(); if (body && body.innerHTML !== html) body.innerHTML = html; }
-  const a = demo.anchor && demo.anchor();
-  const show = demoAlive() && demo.tab === cur && !frCard && a && a.isConnected && a.getClientRects().length;
+  const c = demoCoachContent(demo.coachStep);
+  if (!c.hold) demoCoachRender(c); // meanwhile the card stays as it was (a new one stays hidden)
+  const a = c.anchor && c.anchor();
+  const show = !!demo.coach.dataset.html && demoAlive() && demo.tab === cur && !frCard && a && a.isConnected && a.getClientRects().length;
   demo.coach.hidden = !show;
   demo.ring.hidden = !show;
   if (!show) return;
@@ -4602,6 +4882,15 @@ function demoCoachRefresh() {
   Object.assign(demo.ring.style, { left: `${ar.left - 3}px`, top: `${ar.top - 3}px`, width: `${ar.width + 6}px`, height: `${ar.height + 6}px` });
   const w = demo.coach.offsetWidth || 300;
   const h = demo.coach.offsetHeight || 120;
+  // A card that asks for a key must not cover the pane that asks: beside it, else above or below, else its far corner.
+  const side = c.beside && demoBeside(c.beside.el.getBoundingClientRect(), w, h, r);
+  demo.coach.classList.toggle('side', !!side);
+  if (side) {
+    demo.coach.classList.remove('below', 'above');
+    demo.coach.style.left = `${side.left}px`;
+    demo.coach.style.top = `${side.top}px`;
+    return;
+  }
   let left = Math.min(Math.max(8, ar.right - w), window.innerWidth - w - 8);
   if (ar.left + w < window.innerWidth - 8 && ar.width < w) left = Math.max(8, ar.left);
   let top = ar.bottom + 12;
@@ -4613,29 +4902,48 @@ function demoCoachRefresh() {
   demo.coach.classList.toggle('above', !below);
   demo.coach.style.setProperty('--fr-arrow', `${Math.min(Math.max(16, ar.left + Math.min(ar.width, 60) / 2 - left), w - 24)}px`);
 }
+// Where a card goes so that the whole of pane (rectangle pr) stays readable; level with the thing pointed at.
+function demoBeside(pr, w, h, at) {
+  const W = window.innerWidth, H = window.innerHeight - 30;
+  const top = Math.max(8, Math.min(at.top, H - h));
+  const left = Math.max(8, Math.min(at.left + at.width / 2 - w / 2, W - w - 8)); // above or below: under the thing pointed at
+  if (pr.right + 10 + w <= W - 8) return { left: pr.right + 10, top };
+  if (pr.left - 10 - w >= 8) return { left: pr.left - 10 - w, top };
+  if (pr.top - 10 - h >= 8) return { left, top: pr.top - 10 - h };
+  if (pr.bottom + 10 + h <= H) return { left, top: pr.bottom + 10 };
+  return { left: Math.max(8, pr.right - w - 8), top: Math.max(8, pr.bottom - h - 8) };
+}
 function demoCoachClose() {
   if (!demo) return;
   if (demo.coach) demo.coach.remove();
   if (demo.ring) demo.ring.remove();
   demo.coach = demo.ring = null;
+  demoQuiet();
 }
 function demoSkip() {
   if (!demo) return;
   demo.ended = true;
+  localStorage.removeItem('tour.dir');
   demoCoachClose();
+  demoOverviewBack();
   frFocusShell();
 }
 // Every 400 ms while the demo tab exists: keep the coach mark on its anchor; tidy up when the tab has gone.
 function demoTick() {
   if (!demo) return;
   if (!tabs.includes(demo.tab)) { demoStop(); return; }
+  const info = demo.driver.info;
+  // (the agent's process name, e.g. claude or claude.exe; `runcom init` before it does not count)
+  if (info && info.busy && String(info.cmd || '').trim().split(/\s+/)[0].replace(/^.*\//, '').toLowerCase().startsWith(demo.agent)) { if (!demo.agentRan) demo.agentSince = Date.now(); demo.agentRan = true; }
   demoCoachRefresh();
   demoProgress();
 }
 function demoStop() {
   if (!demo) return;
   clearInterval(demo.timer);
+  localStorage.removeItem('tour.dir');
   demoCoachClose();
+  demoOverviewBack();
   const seg = document.getElementById('st-demo');
   if (seg) seg.remove();
   demo = null;
@@ -4653,12 +4961,14 @@ function demoProgress() {
     const fill = st.querySelector('.fill');
     st.insertBefore(seg, fill || null);
   }
-  const next = [1, 2, 3, 4].find((n) => !demo.seen.has(n));
-  const html = [1, 2, 3, 4].map((n) => `<span class="${demo.seen.has(n) ? 'fr-done' : n === next ? 'fr-now' : 'fr-todo'}">${demo.seen.has(n) ? '✓' : n === next ? '●' : '○'} ${DEMO_STEPS[n].label}</span>`).join('');
+  if (demo.seen.has(3) && !demoAsker()) demo.answered = true;
+  const done = (n) => demo.seen.has(n) && (n !== 3 || demo.answered);
+  const next = [1, 2, 3, 4].find((n) => !done(n));
+  const html = [1, 2, 3, 4].map((n) => `<span class="${done(n) ? 'fr-done' : n === next ? 'fr-now' : 'fr-todo'}">${done(n) ? '✓' : n === next ? '●' : '○'} ${DEMO_STEPS[n].label}</span>`).join('');
   if (seg.dataset.html !== html) {
     seg.innerHTML = `<span class="fr-lab">demo</span>${html}`;
     seg.dataset.html = html;
-    seg.setAttribute('aria-label', `Demo progress, ${demo.seen.size} of 4 steps`);
+    seg.setAttribute('aria-label', `Demo progress, ${[1, 2, 3, 4].filter(done).length} of 4 steps`);
   }
   seg.hidden = demo.tab !== cur;
 }
@@ -4667,17 +4977,18 @@ function demoProgress() {
 function demoEndCard() {
   if (!demoAlive()) return;
   const d = demo;
-  demoCoachClose();
   d.ended = true;
+  localStorage.removeItem('tour.dir');
+  demoCoachClose();
+  demoOverviewBack();
   const card = frOverlay('fr-end', `
-    <h2 id="fr-end-h">That’s Runcom.</h2>
-    <ul class="fr-learn">
-      <li><kbd>◆</kbd> Let one agent run the others: ask it to “use the other panes”.</li>
-      <li><kbd>⌘J</kbd> Go to the next pane waiting for you.</li>
-      <li><kbd>⌘↵</kbd> Zoom a pane and see all the others listed beside it.</li>
-      <li><kbd>⌘⇧P</kbd> Every command, with its shortcut.</li>
-    </ul>
-    <div class="fr-ft"><button class="fr-sbtn" data-act="delete">Delete ${frEsc(tilde(d.dir))}</button><button class="fr-sbtn" data-act="keep">Keep the demo tab</button><span class="fr-sp"></span><button class="fr-pbtn" data-act="open">Open my own project ⌘P</button></div>`,
+    <h2 id="fr-end-h">You’re ready.</h2>
+    <ol class="fr-learn">
+      <li>Pick a folder, type <code>claude</code>, press <kbd>Return</kbd>.</li>
+      <li>Want a second job done? Click <b>＋ Add a helper</b>.</li>
+      <li>When a pane says <b>needs you</b>, press <kbd>⌘J</kbd>, read the question, then answer.</li>
+    </ol>
+    <div class="fr-ft"><button class="fr-sbtn" data-act="delete">Delete the practice folder</button><button class="fr-sbtn" data-act="keep">Keep the practice tab</button><span class="fr-sp"></span><button class="fr-pbtn" data-act="open">Pick my folder ⌘P</button></div>`,
   { label: 'fr-end-h', className: 'fr-end' });
   card.el.querySelector('[data-act="keep"]').addEventListener('click', () => card.close());
   card.el.querySelector('[data-act="open"]').addEventListener('click', () => { card.close(true); frOpenProject(); });
@@ -4789,13 +5100,16 @@ function shellQuote(s) { return `'${String(s).replace(/'/g, `'\\''`)}'`; }
 // last instruction, its state, who drives it, the last reports and unread messages. After a quit, a crash or a reboot the
 // panes come back with their old pane numbers (so "report to #3" is still right) and each pane that had an agent keeps a
 // record of where that agent was: shown on the restore bar, on the pane, in the Overview and by `runcom journal`.
+// What a terminal sends on its own when a program asks: cursor position, device attributes, colours, focus.
+const TERM_REPLY = /^\x1b(\[[?>=]?[\d;:]*\$?[cRnyut]|\]\d+;[^\x07\x1b]*(\x07|\x1b\\)|P[^\x1b]*\x1b\\|\[[IO])$/;
 // Resuming types the agent's own command (claude --resume <id>, codex resume <id>) at the prompt and never presses Enter.
 function newJid() {
   const b = crypto.getRandomValues(new Uint8Array(6));
   return 'p' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 9);
 }
-const RESUME_TYPED = /^(claude --resume [0-9a-f-]{36}|codex resume [0-9a-f-]{36}|claude --continue|codex resume --last)$/;
+const RESUME_TYPED = /^(claude --resume [0-9a-f-]{36}|codex resume [0-9a-f-]{36}|claude --continue|codex resume --last|claude|codex)$/;
 function setResume(pane, rec) {
+  if (pane.cover) rec = null; // a covered tile offers nothing else
   pane.resume = rec && rec.typed && RESUME_TYPED.test(rec.typed) ? rec : null;
   if (!pane.resume && rec === null) window.term.journalDismiss(pane.jid);
   renderWasChip(pane);
@@ -4807,14 +5121,35 @@ function resumeHow(r) {
   if (r.how === 'live') return 'Conversation: exact, from the record Claude Code keeps for the running agent.';
   if (r.how === 'cmdline') return 'Conversation: the id was on the command line the agent was started with.';
   if (r.how === 'matched') return 'Conversation: matched by the session file it created in this folder after it started.';
+  if (r.how === 'unmatched') return 'Conversation: could not be matched to this pane (other agents of the same kind share its folder), so only the plain command is offered. It starts a new conversation; the old one is in the agent\'s own history.';
   if (r.how === 'guess') return 'Conversation: a GUESS (the latest in this folder); it resumes "the latest conversation here".';
   return 'Conversation: unknown.';
 }
-// Types the resume command at the prompt (no Enter) and forgets the record. Returns the command, or null.
-function resumePane(p) {
+// The journal knows exactly which conversation this is: its id is in the command and nothing was guessed.
+const resumeExact = (r) => /^(claude --resume|codex resume) [0-9a-f-]{36}$/.test(r.typed) && (r.how === 'live' || r.how === 'cmdline' || (r.how === 'matched' && r.shared === false));
+// A command typed at a prompt and not run never goes without saying so, on that pane, until Enter (or ⌃C, ⌃U).
+const TYPED_NOTE = 'Check this command, then press Return';
+function noteTyped(p) {
+  clearTyped(p);
+  const n = document.createElement('div');
+  n.className = 'type-note';
+  n.setAttribute('role', 'status');
+  n.textContent = TYPED_NOTE;
+  p.el.append(n);
+  requestAnimationFrame(() => safeFit(p));
+}
+function clearTyped(p) {
+  const n = p.el.querySelector(':scope > .type-note');
+  if (n) { n.remove(); requestAnimationFrame(() => safeFit(p)); }
+}
+// Types the resume command at the prompt and forgets the record. It is run (Enter) only when the person asked for it here
+// (run: a Resume button) and the conversation is exact; `runcom resume` and guesses are typed only. Returns the command, or null.
+function resumePane(p, { run = false } = {}) {
   const r = p && p.resume;
-  if (!r || !r.typed || !RESUME_TYPED.test(r.typed) || !p.id || !p.alive || (p.info && p.info.busy)) return null;
-  window.term.write(p.id, `\x15${r.typed}`); // \x15 clears anything already typed; no Enter: the person checks it and presses ↵
+  if (!r || p.cover || !r.typed || !RESUME_TYPED.test(r.typed) || !p.id || !p.alive || (p.info && p.info.busy)) return null;
+  const enter = run && resumeExact(r);
+  window.term.write(p.id, `\x15${r.typed}${enter ? '\r' : ''}`); // \x15 clears anything already typed
+  if (enter) clearTyped(p); else noteTyped(p);
   setResume(p, null);
   return r.typed;
 }
@@ -4824,6 +5159,12 @@ const resumeReport = (r) => { const m = r.reportReceived && r.reportSent ? (r.re
 function resumeLine(r) {
   const st = r.state && r.state.kind && r.state.kind !== 'unknown' ? `${r.state.kind}${r.state.text ? ` (${r.state.text})` : ''}${resumeAge(r) ? ` for ${resumeAge(r)}` : ''}` : '';
   return ['↺ was:', r.label + (r.title ? ` "${r.title}"` : ''), st && `· ${st}`, r.lastAsked && r.lastAsked.text ? `· asked: ${r.lastAsked.text}` : '', resumeReport(r) ? `· ${resumeReport(r)}` : ''].filter(Boolean).join(' ');
+}
+// A Resume button: the person's confirmation. What each pane runs now is read first; a busy pane is left alone and named.
+async function resumeByPerson(list) {
+  await refreshInfo();
+  const busy = list.filter((p) => !resumePane(p, { run: true }) && p.resume && p.info && p.info.busy);
+  if (busy.length) notice(`Not resumed: ${busy.map((p) => `pane #${p.id}`).join(', ')} ${busy.length === 1 ? 'has' : 'have'} something running.`, true);
 }
 // The list shown before anything is typed: where each agent was. "Resume all" is the one explicit confirmation.
 function showResumeSheet() {
@@ -4845,23 +5186,23 @@ function showResumeSheet() {
     const top = el('div', 'rs-top');
     top.append(el('span', 'rs-who', `#${p.id}${p.name ? ` ${p.name}` : ''} · ${r.label}`), el('span', 'rs-title2', r.title || '(no title)'));
     const one = el('button', 'rs-one', 'Resume');
-    one.title = `Types ${r.typed}`;
-    one.onclick = () => { resumePane(p); row.classList.add('done'); one.disabled = true; if (!allPanes().some((q) => q.resume && q.resume.typed)) sheet.remove(); };
+    one.title = resumeExact(r) ? `Runs ${r.typed}` : `Types ${r.typed} (you press Return)`;
+    one.onclick = async () => { row.classList.add('done'); one.disabled = true; await resumeByPerson([p]); if (!allPanes().some((q) => q.resume && q.resume.typed)) sheet.remove(); };
     top.append(one);
     row.append(top,
       el('div', 'rs-line', `${r.project || ''} › ${r.tab || ''}  ·  ${(r.cwd || '').replace(HOME, '~')}${r.branch ? ` ⎇ ${r.branch}` : ''}`),
       el('div', 'rs-line', `state: ${r.state && r.state.kind || 'unknown'}${r.state && r.state.text ? ` (${r.state.text})` : ''}${resumeAge(r) ? ` for ${resumeAge(r)}` : ''}`),
       el('div', 'rs-line', `asked: ${r.lastAsked && r.lastAsked.text ? r.lastAsked.text : '(nothing recorded)'}`),
       el('div', 'rs-line', `last report: ${resumeReport(r) || '(none)'}${r.unread ? `  ·  ${r.unread} unread message${r.unread === 1 ? '' : 's'} waiting (runcom inbox)` : ''}`),
-      el('div', 'rs-line rs-cmd', `will type: ${r.typed}`),
+      el('div', 'rs-line rs-cmd', resumeExact(r) ? `will run: ${r.typed}` : `will type, not run: ${r.typed}`),
       el('div', 'rs-line rs-how', resumeHow(r)));
     body.append(row);
   }
   const foot = el('div', 'rs-foot');
-  foot.append(el('span', 'rs-note', 'The commands are typed at each prompt; nothing runs until you press ↵ in that pane. Flags the agent was started with are not repeated.'));
+  foot.append(el('span', 'rs-note', 'Exact conversations start straight away. Anything Runcom is not sure of is typed but not run: check it, then press Return. Flags the agent was started with are not repeated.'));
   const all = el('button', 'rs-all', `Resume all ${list.length}`);
   all.id = 'rs-all';
-  all.onclick = () => { list.forEach(resumePane); sheet.remove(); };
+  all.onclick = () => { sheet.remove(); resumeByPerson(list); };
   const close = el('button', 'rs-close', 'Close');
   close.onclick = () => sheet.remove();
   foot.append(close, all);

@@ -1,0 +1,82 @@
+/* Dawn brief. Owner: view engineer. On brand: the appearances' variables only. Rows are Overview rows (.ov-row and
+   its parts), buttons are Deck buttons, and the offer mirrors #restore-bar in each appearance. */
+
+/* the offer: the resume bar's twin, in the flow above the tiles (never over them) */
+.brief-offer { flex: none; display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: color-mix(in srgb, var(--amber) 15%, var(--bg0)); border-bottom: 1px solid var(--amber); color: var(--fg); font-size: 12.5px; }
+.brief-offer-text { flex: 1; min-width: 0; }
+.brief-offer button { flex: none; background: none; border: 1px solid var(--edge); color: var(--fg); font: 12px var(--mono); padding: 2px 10px; border-radius: 5px; cursor: pointer; }
+.brief-offer button:first-of-type { border-color: var(--amber); color: var(--amber); }
+.brief-offer button:hover { background: var(--amber); color: var(--bg0); border-color: var(--amber); }
+html.ui-aurora .brief-offer { background: color-mix(in srgb, var(--amber) 8%, var(--bg0)); border-bottom: 1px solid color-mix(in srgb, var(--amber) 50%, transparent); font: 13px var(--au-sans); padding: 7px 14px; margin-bottom: 8px; }
+html.ui-aurora .brief-offer button { font: 500 12.5px var(--au-sans); border-radius: 7px; padding: 3px 11px; }
+html.ui-aurora .brief-offer button:first-of-type { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 70%, transparent); }
+html.ui-aurora .brief-offer button:hover { color: var(--au-ink); background: var(--amber); border-color: var(--amber); }
+html.ui-blueprint .brief-offer { background: var(--bp-amber-tint); border-bottom: 1px solid var(--bp-amber); box-shadow: inset 3px 0 0 var(--bp-amber); color: var(--bp-fg); font: 12px var(--bp-mono); padding: 6px 14px; }
+html.ui-blueprint .brief-offer button { font: 400 11px var(--bp-mono); letter-spacing: .4px; text-transform: uppercase; color: var(--bp-fg); border: 1px solid var(--bp-edge); border-radius: 0; }
+html.ui-blueprint .brief-offer button:first-of-type { color: var(--bp-amber); border-color: var(--bp-amber); }
+html.ui-blueprint .brief-offer button:hover { background: var(--bp-amber); color: var(--bp-term); border-color: var(--bp-amber); }
+html.ui-hud .brief-offer { background: var(--hud-bg); border-bottom: 1px solid var(--hud-need); color: var(--hud-text); font: 12px var(--mono); padding: 6px 14px; box-shadow: inset 0 -10px 20px -14px var(--hud-need-glow); }
+html.ui-hud .brief-offer button { font: 12px var(--mono); color: var(--hud-text); border: 1px solid var(--hud-edge); }
+html.ui-hud .brief-offer button:first-of-type { color: var(--hud-accent); border-color: var(--hud-accent); }
+html.ui-hud .brief-offer button:hover { color: var(--hud-text); background: var(--hud-raise); border-color: var(--hud-text); }
+html.ui-phosphor .brief-offer { background: var(--p-amber-bg); border-bottom: 1px solid var(--p-amber); color: var(--p-fg); font: 12px var(--mono); }
+html.ui-phosphor .brief-offer button { font: 12px var(--mono); color: var(--p-fg); border: 1px solid var(--p-edge); border-radius: 0; }
+html.ui-phosphor .brief-offer button:first-of-type { color: var(--p-amber); border-color: var(--p-amber); }
+html.ui-phosphor .brief-offer button:hover { color: var(--p-on); background: var(--p-amber); border-color: var(--p-amber); }
+html.ui-void .brief-offer { background: var(--v-pane); border-bottom: none; color: var(--v-text); font: 12px var(--mono); margin: 0 8px 8px; border-radius: 8px; padding: 6px 12px; }
+html.ui-void .brief-offer button { color: var(--v-text); border: 1px solid var(--v-line); border-radius: 6px; font: 12px var(--mono); }
+html.ui-void .brief-offer button:first-of-type { color: var(--bg0); background: var(--v-strong); border-color: var(--v-strong); }
+html.ui-void .brief-offer button:hover { color: var(--v-strong); background: var(--v-raised); border-color: var(--v-line); }
+html.ui-void .brief-offer button:first-of-type:hover { color: var(--bg0); background: var(--strong); }
+html.tour-running .brief-offer { display: none; }
+
+/* small boxed key labels, as on the app's cards (.fr-card kbd) */
+.brief-offer kbd, .brief-overlay kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 18px; padding: 0 5px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; font: 11px var(--mono); color: var(--fg); background: var(--bg2); }
+html.ui-aurora :is(.brief-offer, .brief-overlay) kbd { font: 500 11.5px var(--au-sans); color: var(--au-text2); background: none; border-bottom-width: 1px; border-radius: 5px; }
+html.ui-void :is(.brief-offer, .brief-overlay) kbd { background: none; border: 1px solid var(--v-line); color: var(--v-text); font: 11px var(--mono); }
+html.ui-phosphor :is(.brief-offer, .brief-overlay) kbd { min-width: 0; color: var(--p-fg); background: var(--p-bg); border: 1px solid var(--p-line2); border-radius: 2px; }
+
+/* the brief: a panel with the Overview's edge; headings coloured only for what needs the person or failed */
+.brief-overlay > .ft-body { width: min(720px, 92vw); padding: 0 6px 12px; border-color: var(--edge); border-radius: 10px; font-size: 12px; }
+.brief-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 8px; background: var(--bg1); }
+.brief-head h2 { margin: 0; font-size: 14px; color: var(--strong); }
+.brief-button { padding: 4px 10px; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 5px; font: 12px var(--mono); cursor: pointer; }
+.brief-button:hover { border-color: var(--neon); }
+.brief-overlay button:focus-visible, .brief-pre:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }
+.brief-overlay button.brief-row:focus-visible, .brief-overlay button.brief-file:focus-visible { outline-offset: -2px; }
+.brief-since, .brief-where, .brief-empty, .brief-gap, .brief-keys, .brief-problem, .brief-dim { padding: 0 12px; }
+.brief-since { margin: 0 0 6px; }
+.brief-where { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.brief-project { color: var(--strong); margin-right: 8px; }
+.brief-where .brief-dim { padding: 0; }
+.brief-dim, .brief-keys, .brief-empty { color: var(--dim); }
+.brief-problem { color: var(--red); }
+.brief-section { margin-top: 12px; }
+.brief-section h3 { margin: 0; padding: 4px 12px 3px; font-size: 12px; font-weight: 700; color: var(--strong); }
+.brief-waiting.brief-has h3 { color: var(--amber); }
+.brief-failed.brief-has h3 { color: var(--red); }
+.brief-empty, .brief-gap { margin: 2px 0; }
+/* what .ov-row does not give a <button>; the box rule is specific so the row fits whatever margin a look gives it */
+:where(.brief-overlay) button.ov-row { font: inherit; color: var(--fg); text-align: left; }
+.brief-overlay .brief-section .ov-row { display: block; box-sizing: border-box; width: calc(100% - 16px); margin-left: 8px; margin-right: 8px; }
+.brief-overlay .brief-section .brief-gone { cursor: default; }
+.brief-row .ov-doing { overflow-wrap: anywhere; }
+.brief-row .brief-excerpt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-wrap; overflow-wrap: anywhere; }
+.brief-said { color: var(--dim); }
+.brief-decide { margin: 4px 12px 0; }
+
+.brief-repo { margin: 2px 0 8px; }
+.brief-repo-name { padding: 0 17px; color: var(--dim); }
+.brief-commit, .brief-file { display: flex; align-items: baseline; gap: 10px; }
+.brief-commit { padding: 1px 17px; }
+.brief-hash, .brief-change, .brief-time { flex: none; color: var(--dim); }
+.brief-time { margin-left: auto; font-size: 11px; }
+.brief-subject, .brief-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brief-file { width: calc(100% - 16px); box-sizing: border-box; margin: 0 8px; padding: 2px 8px; text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--fg); font: inherit; }
+button.brief-file { cursor: pointer; }
+button.brief-file:hover { border-color: var(--edge); background: var(--bg2); }
+.brief-more { padding: 1px 17px; color: var(--dim); }
+.brief-keys { margin: 12px 0 0; font-size: 11px; }
+.brief-back { margin: 12px 12px 0; }
+.brief-preview-name { margin: 8px 12px 4px; color: var(--strong); overflow-wrap: anywhere; }
+.brief-pre { margin: 0 12px; padding: 8px 10px; max-height: 62vh; overflow: auto; background: var(--bg0); border: 1px solid var(--edge); color: var(--fg); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }

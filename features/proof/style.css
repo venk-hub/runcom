@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Before and after: the view and the control on a tile. The app's own variables and shapes only: buttons as the Decision
+   Deck's, rows and chips as the Overview's, key labels as .kc. Amber is only for what the person should look at. */
+.ft-mod-proof { font-family: var(--mono); font-size: 12px; }
+.ft-tilebar.ft-mod-proof { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.ft-mod-proof button, .ft-mod-proof select { font: inherit; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 5px; padding: 2px 10px; cursor: pointer; }
+.ft-mod-proof button:focus-visible, .ft-mod-proof select:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }
+.ft-mod-proof .kc { margin-left: 4px; }
+html.tour-running .ft-tilebar.ft-mod-proof { display: none; }
+html.proof-viewing .ft-tilebar.ft-mod-proof { visibility: hidden; }
+.proof-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ft-full > .proof-body { overflow: hidden; }
+.proof-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.proof-head h2 { margin: 0; color: var(--strong); font-size: 18px; }
+.proof-title { margin: 0; color: var(--strong); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.proof-honest, .proof-when { margin: 0; color: var(--dim); }
+.proof-note { margin: 0; color: var(--fg); }
+.proof-note[hidden] { display: none; }
+.ft-mod-proof .proof-close { margin-left: auto; }
+.proof-cols { display: flex; gap: 12px; flex: 1; min-height: 0; }
+.proof-list { width: min(260px, 28vw); overflow: auto; display: flex; flex-direction: column; gap: 4px; flex: none; }
+.ft-mod-proof .proof-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; flex: none; padding: 5px 8px 6px 10px; background: var(--bg0); border-color: var(--line); border-radius: 4px; }
+.ft-mod-proof .proof-item:hover, .ft-mod-proof .proof-item[aria-selected="true"] { border-color: var(--edge); background: var(--bg2); }
+.ft-mod-proof .proof-item[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--neon); }
+.proof-file { overflow-wrap: anywhere; min-width: 0; }
+.proof-state { flex: none; font-size: 11px; padding: 0 6px; border: 1px solid var(--line2); border-radius: 3px; color: var(--dim); white-space: nowrap; }
+.proof-changed .proof-state, .proof-new .proof-state, .proof-deleted .proof-state { color: var(--fg); }
+.proof-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.proof-detail p { margin: 0; }
+.proof-summary { color: var(--strong); }
+.proof-error { color: var(--red); }
+.proof-compare { flex: 1; min-height: 0; overflow: auto; }
+.proof-single { max-width: 100%; max-height: 100%; }

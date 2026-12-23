@@ -1,0 +1,6 @@
+#!/bin/bash
+# Stand-in lead. exec -a makes ps show it as "claude" (or $STANDIN_NAME, e.g. claude.exe), which is how Runcom
+# decides what runs in a tile. Runs on Runcom's own binary, so nothing needs installing.
+here="$(cd "$(dirname "$0")" && pwd)"
+export ELECTRON_RUN_AS_NODE=1
+exec -a "${STANDIN_NAME:-claude}" "$GRIDTERM_EXE" "$here/lead.js" "$@"

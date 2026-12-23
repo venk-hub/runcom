@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Module "review-table": the Review sheet. Chrome uses the appearances' variables only. */
+.ft-surface.ft-mod-review-table { background: color-mix(in srgb, var(--bg0) 75%, transparent); }
+.ft-surface.ft-mod-review-table > .ft-body { margin: 12px 18px; padding: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg1); border: 2px solid var(--cyan); border-radius: 8px; min-width: 0; font-family: var(--mono); font-size: 12px; color: var(--fg); }
+.ft-mod-review-table [hidden] { display: none !important; }
+.ft-mod-review-table button { font: 12px var(--mono); color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 10px; cursor: pointer; }
+.ft-mod-review-table button:disabled { color: var(--dim); border-style: dashed; cursor: default; }
+.ft-mod-review-table kbd { font: 10px var(--mono); color: var(--fg); margin-left: 6px; }
+.ft-mod-review-table :is(button, input, pre, .rv-list):focus-visible { outline: 2px solid var(--cyan); outline-offset: -1px; }
+.rv-banner { padding: 3px 14px; background: var(--bg2); color: var(--strong); border-bottom: 1px solid var(--line2); }
+.rv-head { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--line2); }
+.rv-titles { flex: 1; min-width: 0; }
+.rv-titles h2 { margin: 0 0 3px; font-size: 14px; color: var(--strong); }
+.rv-crumb, .rv-count, .rv-from, .rv-label, .rv-sub, .rv-hint, .rv-railtitle { color: var(--dim); }
+.rv-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); }
+.rv-rail { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line2); }
+.rv-railtitle { padding: 8px 12px; }
+.rv-list { flex: 1; overflow: auto; padding: 0 8px 8px; }
+.rv-item { padding: 7px 8px; margin-bottom: 4px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.rv-item.rv-sel { background: var(--bg2); border: 2px solid var(--neon); padding: 6px 7px; }
+.rv-name { color: var(--strong); }
+.rv-sub, .rv-status { margin-top: 3px; font-size: 11px; }
+.rv-item.rv-sel .rv-sub { color: var(--fg); }
+.rv-kept { color: var(--neon); }
+.rv-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 10px 14px; gap: 6px; }
+.rv-claim { color: var(--strong); font-size: 14px; max-height: 4.5em; overflow: auto; overflow-wrap: anywhere; }
+.rv-notices:empty, .rv-note:empty { display: none; }
+.rv-notice { color: var(--amber); overflow-wrap: anywhere; }
+.rv-preview { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg0); border: 1px solid var(--edge); border-radius: 5px; overflow: hidden; }
+.rv-preview > * { flex: 1; min-height: 0; margin: 0; }
+.rv-text { overflow: auto; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); color: var(--fg); }
+.rv-html { display: flex; flex-direction: column; }
+.rv-html > .rv-hint { padding: 4px 10px; }
+.rv-html > iframe { flex: 1; min-height: 0; width: 100%; border: 0; }
+.rv-image { overflow: auto; padding: 10px; }
+.rv-image img { max-width: 100%; }
+.rv-error, .rv-loading { padding: 16px; overflow: auto; }
+.rv-error button { margin-right: 8px; }
+.rv-path { overflow-wrap: anywhere; color: var(--strong); }
+.rv-note { display: flex; gap: 8px; }
+.rv-note input { flex: 1; min-width: 0; font: 12px var(--mono); color: var(--fg); background: var(--bg0); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 8px; }
+.rv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rv-say { flex: 1; min-width: 120px; color: var(--amber); }
+.rv-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.rv-emptytitle { color: var(--strong); font-size: 15px; }
+.rv-confirm { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.rv-confirm h3 { margin: 0; color: var(--strong); }
+.rv-message { align-self: stretch; margin: 0; padding: 10px 12px; flex-shrink: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg0); border: 1px solid var(--edge); border-radius: 5px; font: 12px/1.5 var(--mono); }
+.rv-problem { color: var(--amber); margin: 0; }
+.rv-row { display: flex; gap: 8px; }

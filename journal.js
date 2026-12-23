@@ -148,13 +148,33 @@ function pickConversation(agent, me, others, files) {
   }
   if (cl.id) return { id: cl.id, how: 'cmdline' };
   const latest = (files || []).slice().sort((a, b) => b.mtime - a.mtime)[0];
+  // Another agent of this kind runs in this folder: "the latest here" may be ITS conversation, so do not offer it.
+  if (latest && (others || []).length) return { id: '', how: 'unmatched' };
   if (latest) return { id: latest.id, how: 'guess', last: true };
   return { id: '', how: '' };
+}
+// Agent panes in one folder whose conversation could not be told apart must not be resumed with "--continue" /
+// "resume --last" (each would pick up the latest conversation, which belongs to one of the others). Given the resume
+// records of all the panes (live ones and ones carried over a restart), those that would use the "latest here" form while
+// another pane of the same agent shares the folder are changed IN PLACE to the plain command (a new conversation).
+const LATEST_FORM = /^(claude --continue|codex resume --last)$/;
+function guardShared(records) {
+  const list = (records || []).filter((r) => r && AGENTS[r.agent] && r.cwd);
+  const key = (r) => `${r.agent}\0${r.cwd}`;
+  const count = new Map();
+  for (const r of list) count.set(key(r), (count.get(key(r)) || 0) + 1);
+  let changed = 0;
+  for (const r of list) {
+    if (count.get(key(r)) < 2 || !LATEST_FORM.test(r.typed || '')) continue;
+    r.typed = r.agent; r.how = 'unmatched'; r.id = ''; changed++;
+  }
+  return changed;
 }
 // The command that gets typed to pick the conversation up. Flags the agent was started with are NOT carried over: an agent
 // resumed with fewer permissions than before is the safe direction (the person can add them before pressing ↵).
 function resumeCommand(agent, conv) {
   if (!conv || !AGENTS[agent] || !AGENTS[agent].resume) return '';
+  if (conv.how === 'unmatched') return agent === 'claude' || agent === 'codex' ? agent : '';
   const exact = conv.id && UUID.test(conv.id) && conv.how !== 'guess';
   if (agent === 'claude') return exact ? `claude --resume ${conv.id}` : conv.id ? 'claude --continue' : '';
   if (agent === 'codex') return exact ? `codex resume ${conv.id}` : conv.id ? 'codex resume --last' : '';
@@ -169,7 +189,8 @@ const parseLstart = (s) => { const t = Date.parse(String(s || '').trim()); retur
 // token-like strings. Best effort: a report is prose, so the command-line rule (keep only the program name) does not fit.
 function redact(text, max = 2000) {
   let t = String(text == null ? '' : text).replace(/[\x00-\x08\x0b-\x1f\x7f]/g, ' ');
-  t = t.replace(/\b((?:[A-Za-z0-9_.-]*(?:pass(?:word|wd)?|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|credential|cookie|bearer|auth)[A-Za-z0-9_.-]*))\s*[:=]\s*("[^"]*"|'[^']*'|\S+)/gi, '$1=[hidden]')
+  // ("Authorization: Bearer <token>": the scheme word belongs to the value, or it would be hidden and the token kept)
+  t = t.replace(/\b((?:[A-Za-z0-9_.-]*(?:pass(?:word|wd)?|secret|token|api[-_]?key|access[-_]?key|private[-_]?key|credential|cookie|bearer|auth)[A-Za-z0-9_.-]*))\s*[:=]\s*(?:(?:bearer|basic|token)\s+)?("[^"]*"|'[^']*'|\S+)/gi, '$1=[hidden]')
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/g, '$1 [hidden]')
     .replace(/(:\/\/[^\s/:@]+:)[^\s/@]+@/g, '$1[hidden]@')
     .replace(/\b(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{12,}|AIza[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,})/g, '[hidden]')
@@ -206,7 +227,7 @@ function paneEntry(x, conv, safeCmd) {
     cwd: String(x.cwd || '').slice(0, 4096), branch: String(x.branch || '').slice(0, 200),
     program: String(x.program || '').slice(0, 60), cmd: safeCmd(x.cmd || ''),
     agent, agentRunning: !!agent,
-    conversation: agent && conv && conv.id ? { id: conv.id, how: conv.how, title: cleanTitle(x.title), titleFrom: 'the title the agent sets on the terminal', resume: resumeCommand(agent, conv) } : (agent ? { id: '', how: '', title: cleanTitle(x.title), titleFrom: 'the title the agent sets on the terminal', resume: '' } : null),
+    conversation: agent && conv && (conv.id || conv.how === 'unmatched') ? { id: conv.id, how: conv.how, shared: !!conv.shared, title: cleanTitle(x.title), titleFrom: 'the title the agent sets on the terminal', resume: resumeCommand(agent, conv) } : (agent ? { id: '', how: '', title: cleanTitle(x.title), titleFrom: 'the title the agent sets on the terminal', resume: '' } : null),
     lastAsked: x.lastAsked && x.lastAsked.text ? { text: redact(x.lastAsked.text, 200), from: Number(x.lastAsked.from) || 0, at: Number(x.lastAsked.at) || 0 } : null,
     state: { kind: STATES.has(x.state && x.state.kind) ? x.state.kind : 'unknown', text: redact((x.state && x.state.text) || '', 200), since: Number(x.state && x.state.since) || 0 },
     driver: Number(x.driver) || 0, driverJid: JID.test(x.driverJid || '') ? x.driverJid : '', driving: (x.driving || []).map(Number).filter(Boolean).slice(0, 64),
@@ -220,7 +241,7 @@ function resumeOf(entry, now, source) {
   if (!entry.agentRunning || !entry.conversation) return null;
   return {
     agent: entry.agent, label: AGENTS[entry.agent].label, source,
-    id: entry.conversation.id, how: entry.conversation.how, title: entry.conversation.title, typed: entry.conversation.resume,
+    id: entry.conversation.id, how: entry.conversation.how, shared: !!entry.conversation.shared, title: entry.conversation.title, typed: entry.conversation.resume,
     cwd: entry.cwd, branch: entry.branch, wasId: entry.id, name: entry.name, project: entry.project, tab: entry.tab,
     lastAsked: entry.lastAsked, state: entry.state, reportReceived: entry.reportReceived, reportSent: entry.reportSent, unread: entry.unread.length,
     seenAt: now,
@@ -253,7 +274,7 @@ function previousOf(doc) {
       id: Number.isInteger(e.id) && e.id > 0 && e.id < 100000 ? e.id : 0, name: String(e.name || '').slice(0, 24), driver: Number(e.driver) || 0, driverJid: JID.test(e.driverJid || '') ? e.driverJid : '',
       lastAsked: e.lastAsked || null, reportReceived: cleanReport(e.reportReceived), reportSent: cleanReport(e.reportSent),
       unread: Array.isArray(e.unread) ? e.unread.slice(-20).map(cleanMsg) : [],
-      resume: resume ? { ...resume, typed: /^(claude --resume |codex resume )[0-9a-f-]{36}$|^(claude --continue|codex resume --last)$/.test(resume.typed || '') ? resume.typed : '', source: 'carried' } : null,
+      resume: resume ? { ...resume, typed: /^(claude --resume |codex resume )[0-9a-f-]{36}$|^(claude --continue|codex resume --last|claude|codex)$/.test(resume.typed || '') ? resume.typed : '', source: 'carried' } : null,
     };
   }
   return { closed: doc.closed === 'quit' ? 'quit' : null, savedAt: Number(doc.savedAt) || 0, panes, tokens: Array.isArray(doc.tokens) ? doc.tokens.slice(0, 256) : [] };
@@ -262,5 +283,6 @@ function previousOf(doc) {
 module.exports = {
   OWN_NAMES,
   UUID, JID, AGENTS, detectAgent, cmdlineConversation, claudeDir, claudeFiles, claudeLive, codexFiles, codexCwd, pickConversation, resumeCommand, parseLstart,
+  guardShared,
   redact, cleanTitle, hashToken, cleanMsg, cleanReport, paneEntry, resumeOf, sameJson, writeFileAtomic, readDoc, previousOf,
 };

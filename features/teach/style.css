@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* "Make this a lesson": the card. Only the appearances' own variables. */
+.teach-card { font-size: 13px; line-height: 1.45; }
+.teach-card p { margin: 8px 0; }
+.teach-card .teach-title { margin: 0; font-size: 14px; color: var(--strong); }
+.teach-card .teach-folder { margin-top: 4px; color: var(--dim); overflow-wrap: anywhere; }
+.teach-card .teach-input { box-sizing: border-box; width: 100%; resize: vertical; padding: 8px; font: inherit; color: var(--fg); background: var(--bg0); border: 1px solid var(--line2); border-radius: 5px; }
+.teach-card .teach-input[readonly] { color: var(--dim); }
+.teach-card .teach-preview { max-height: 34vh; overflow: auto; }
+.teach-card .teach-preview:not(:empty) { margin-top: 8px; }
+.teach-card .teach-file { margin-top: 8px; }
+.teach-card .teach-file b { display: block; color: var(--strong); }
+.teach-card .teach-file .teach-note { margin: 2px 0; color: var(--amber); }
+.teach-card pre { margin: 2px 0 6px; padding: 6px 8px; background: var(--bg0); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+.teach-card .teach-removed { color: var(--red); text-decoration: line-through; }
+.teach-card .teach-small { color: var(--dim); }
+.teach-card .teach-problem { color: var(--amber); }
+.teach-card .teach-problem:empty { display: none; }
+.teach-card .teach-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.teach-card .teach-buttons { display: flex; gap: 8px; margin-top: 10px; }
+.teach-card .teach-buttons button { font: inherit; padding: 4px 14px; border-radius: 5px; border: 1px solid var(--line2); background: var(--bg2); color: var(--fg); cursor: pointer; }
+.teach-card .teach-buttons .teach-go { border-color: var(--neon); color: var(--neon); font-weight: 600; }
+.teach-card .teach-buttons button:disabled { opacity: .45; cursor: default; }
+.teach-card .teach-link { margin-top: 10px; background: none; border: 0; padding: 0; color: var(--cyan); text-decoration: underline; cursor: pointer; font: inherit; }
+.teach-card .teach-preview:focus-visible, .teach-card button:focus-visible, .teach-card .teach-input:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+/* the boxed key labels, as on the first-run cards */
+.teach-card kbd, .ft-mod-teach kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 20px; padding: 0 5px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; font: 11.5px var(--mono); color: var(--fg); background: var(--bg2); }
+.teach-card .teach-report .teach-note { color: var(--amber); }

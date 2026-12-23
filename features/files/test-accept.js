@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: Apache-2.0
+// The shell of the file viewer in a HIDDEN instance (scripts/ux-harness.js): opening, the keyboard, buttons, reload.
+// Keys and clicks are events made inside the hidden window. Nothing opens outside and the clipboard is not touched.
+'use strict';
+require('../../scripts/temp-clean');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { runApp } = require('../../scripts/ux-harness');
+
+const S = JSON.stringify;
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'files-acc-')));
+const PRE = `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const q = (s) => document.querySelector('#ft-files ' + s);
+  const open = () => !!document.querySelector('#ft-files');
+  const where = () => { const a = document.activeElement; return a.closest('#ft-files') ? 'viewer' : a.closest('#explorer') ? 'explorer' : a.closest('.pane') ? 'tile' : a.closest('#ft-files-pick') ? 'picker' : a.tagName; };
+  const key = (k, o) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true, ...o }));
+  const row = (n) => [...document.querySelectorAll('#explorer .ex-row[data-path]')].find((r) => r.dataset.path.endsWith('/' + n));
+  const click = (el, detail = 1) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+  const text = () => (document.querySelector('#ft-files') || {}).textContent || '';
+  const out = {};
+  await sleep(1500);`;
+
+// The test changes the files itself, when the window script says it is ready (a marker file written by its tile).
+const until = async (fn, ms = 40000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+
+test('explorer, picker, keyboard, buttons, reload and safety', async () => {
+  const root = tmp(), outside = tmp();
+  const a = path.join(root, 'a.js');
+  fs.writeFileSync(a, 'const a = 1;\n');
+  fs.writeFileSync(path.join(root, 'b.js'), 'const b = 2;\n');
+  fs.writeFileSync(path.join(outside, 'secret'), 'SECRET-CONTENT\n');
+  fs.symlinkSync(path.join(outside, 'secret'), path.join(root, 'link'));
+  const running = runApp({ profile: 'existing', root, delay: 45000, timeout: 70000, js: `(async () => { ${PRE}
+    const step = async (name) => { window.term.write(allPanes()[0].id, 'touch step-' + name + '\\r'); await sleep(2800); };
+    const gridW = () => document.getElementById('grids').getBoundingClientRect().width;
+    setExplorer(true); await sleep(1500);
+    const before = gridW();
+    row('a.js').closest('.ex-tree').focus();
+    click(row('a.js')); await sleep(800);
+    out.click = { open: open(), where: where(), name: q('.files-name').textContent, narrower: gridW() < before };
+    key('Escape'); await sleep(300);
+    out.escExplorer = { open: open(), where: where(), restored: gridW() === before };
+    key('ArrowDown'); key('Enter'); await sleep(800);
+    out.enter = { open: open(), where: where(), name: q('.files-name').textContent };
+    key('Escape'); await sleep(300);
+    out.escViewer = { open: open(), where: where() };
+    allPanes()[0].term.focus(); await sleep(200);
+    commands['files.open'](); await sleep(1200);
+    out.picker = { where: where(), rows: [...document.querySelectorAll('.files-row b')].map((e) => e.textContent) };
+    const i = document.querySelector('.files-query'); i.value = 'b.j'; i.dispatchEvent(new Event('input'));
+    key('Enter'); await sleep(1000);
+    out.picked = { open: open(), where: where(), name: q('.files-name').textContent };
+    q('.files-close').click(); await sleep(300);
+    out.closeButton = { open: open(), where: where() };
+    await features.use('files').open(${S(a)});
+    const act = async (cls) => { q(cls).click(); await sleep(200); return (await window.featureHost.invoke('files', 'lastAct')).value; };
+    out.copy = await act('.files-copy');
+    out.reveal = await act('.files-reveal');
+    out.openDefault = await act('.files-open');
+    q('.files-close').focus();
+    commands.close(); await sleep(300);
+    out.cmdW = { open: open(), tiles: allPanes().length, dialog: !!document.querySelector('#palette') };
+    await features.use('files').open(${S(a)});
+    await sleep(2500);
+    out.quiet = q('.files-status').textContent; // nothing changed: nothing said
+    await step('change');
+    out.reloaded = q('.files-status').textContent;
+    await step('delete');
+    out.deleted = q('.files-status').textContent;
+    await step('swap');
+    out.swapped = text();
+    await features.use('files').open(${S(path.join(root, 'link'))});
+    out.link = text();
+    out.secretShown = document.body.textContent.includes('SECRET-CONTENT');
+    return JSON.stringify(out); })()` });
+  const at = (name) => until(() => fs.existsSync(path.join(root, `step-${name}`)));
+  if (await at('change')) fs.appendFileSync(a, 'const more = 2;\n');
+  if (await at('delete')) fs.unlinkSync(a);
+  if (await at('swap')) fs.symlinkSync(path.join(outside, 'secret'), a);
+  const r = await running;
+  assert.ok(r.ok, `${r.error}\n${r.log}`);
+  const v = typeof r.value === 'string' ? JSON.parse(r.value) : r.value;
+  assert.deepEqual(v.click, { open: true, where: 'explorer', name: 'a.js', narrower: true });
+  assert.deepEqual(v.escExplorer, { open: false, where: 'explorer', restored: true });
+  assert.deepEqual(v.enter, { open: true, where: 'viewer', name: 'b.js' });
+  assert.deepEqual(v.escViewer, { open: false, where: 'explorer' });
+  assert.equal(v.picker.where, 'picker');
+  assert.ok(v.picker.rows.includes('a.js') && v.picker.rows.includes('b.js'), S(v.picker));
+  assert.deepEqual(v.picked, { open: true, where: 'viewer', name: 'b.js' });
+  assert.deepEqual(v.closeButton, { open: false, where: 'tile' });
+  assert.equal(v.copy.what, 'copy');
+  assert.equal(v.reveal.what, 'reveal');
+  assert.equal(v.openDefault.what, 'open');
+  assert.deepEqual(v.cmdW, { open: false, tiles: 1, dialog: false });
+  assert.doesNotMatch(v.quiet, /reloaded/);
+  assert.match(v.reloaded, /Changed on disk, reloaded/);
+  assert.match(v.deleted, /Deleted on disk/);
+  assert.match(v.swapped, /link to a file outside/);
+  assert.match(v.link, /link to a file outside/);
+  assert.equal(v.secretShown, false);
+});
+
+test('a click previews, a double-click or Return pins in the same window; nothing opens outside', async () => {
+  const root = tmp();
+  for (const n of ['a.js', 'b.js', 'c.js']) fs.writeFileSync(path.join(root, n), `// ${n}\n`);
+  fs.mkdirSync(path.join(root, 'dir'));
+  fs.writeFileSync(path.join(root, 'dir', 'in.js'), '');
+  const r = await runApp({ profile: 'existing', root, delay: 40000, timeout: 60000, js: `(async () => { ${PRE}
+    const tabs = () => features.use('files').state().tabs.map((t) => t.path.split('/').pop() + (t.pinned ? '*' : ''));
+    const dbl = async (n) => { click(row(n), 1); click(row(n), 2); row(n).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 })); await sleep(900); };
+    const one = async (n) => { click(row(n)); await sleep(700); };
+    setExplorer(true); await sleep(1500);
+    row('a.js').closest('.ex-tree').focus();
+    await one('a.js');
+    commands.close(); await sleep(400); // ⌘W with the keyboard still in the explorer
+    out.cmdW = { open: open(), tiles: allPanes().length };
+    row('a.js').closest('.ex-tree').focus();
+    await one('a.js'); await one('b.js');
+    out.preview = { tabs: tabs(), where: where(), strip: !q('.files-tabs').hidden };
+    await dbl('b.js');
+    out.double = { tabs: tabs(), where: where(), strip: !q('.files-tabs').hidden };
+    row('a.js').closest('.ex-tree').focus();
+    await one('a.js'); await one('c.js');
+    out.after = { tabs: tabs(), name: q('.files-name').textContent };
+    [...document.querySelectorAll('.files-tab-name')].find((b) => b.textContent === 'b.js').click(); await sleep(700);
+    out.tab = { name: q('.files-name').textContent, tabs: tabs() };
+    q('.files-close').click(); await sleep(300);
+    await features.use('files').open(${S(path.join(root, 'a.js'))}, { pin: true }); await sleep(500);
+    out.kept = tabs();
+    q('.files-tab.on .files-tab-close').click(); await sleep(700);
+    out.closedTab = { tabs: tabs(), name: q('.files-name').textContent };
+    q('.files-tab.on .files-tab-close').click(); await sleep(500);
+    out.last = { open: open(), tabs: tabs() };
+    await dbl('dir');
+    out.folder = { inside: !!row('in.js'), open: open() };
+    out.outside = (await window.featureHost.invoke('files', 'lastAct')).value;
+    return JSON.stringify(out); })()` });
+  assert.ok(r.ok, `${r.error}\n${r.log}`);
+  const v = typeof r.value === 'string' ? JSON.parse(r.value) : r.value;
+  assert.deepEqual(v.cmdW, { open: false, tiles: 1 });
+  assert.deepEqual(v.preview, { tabs: ['b.js'], where: 'explorer', strip: false });
+  assert.deepEqual(v.double, { tabs: ['b.js*'], where: 'viewer', strip: true });
+  assert.deepEqual(v.after, { tabs: ['b.js*', 'c.js'], name: 'c.js' });
+  assert.deepEqual(v.tab, { name: 'b.js', tabs: ['b.js*', 'c.js'] });
+  assert.deepEqual(v.kept, ['b.js*', 'a.js*']);
+  assert.deepEqual(v.closedTab, { tabs: ['b.js*'], name: 'b.js' });
+  assert.deepEqual(v.last, { open: false, tabs: [] });
+  assert.deepEqual(v.folder, { inside: true, open: false });
+  assert.equal(v.outside, null);
+});

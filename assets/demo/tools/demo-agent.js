@@ -234,7 +234,7 @@ async function driver(testsId, docsId) {
   const sent = await runcom(['send', `${testsId},${docsId}`, `${SELF} work --tests ${testsId} --docs ${docsId} --driver {driver} --token {token}`]);
   if (sent.code !== 0 && !/sent/.test(sent.text)) {
     report('error', 'Could not start the workers');
-    out(`${C.r}✗${C.x} The workers were not started. Run ${SELF} driver ${testsId} ${docsId} to try again.`);
+    out(`${C.r}✗${C.x} The workers were not started: permission was not given.`);
     return;
   }
   report('working', `Waiting on #${testsId} and #${docsId}`);

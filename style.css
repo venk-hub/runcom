@@ -631,6 +631,11 @@ body.ov-open .grid.has-zoom:not(.zoom-alone) { grid-template-columns: minmax(0, 
 .fr-learn { list-style: none; margin: 0; padding: 0; }
 .fr-learn li { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .fr-learn kbd { min-width: 36px; }
+ol.fr-learn { list-style: decimal; padding-left: 20px; }
+ol.fr-learn li { display: list-item; }
+.fr-card.fr-end { width: min(720px, 92vw); }
+.fr-card.fr-end .fr-ft { flex-wrap: wrap; row-gap: 8px; }
+.fr-card.fr-end .fr-pbtn { margin-left: auto; }
 /* coach mark + the ring around what it points at */
 .fr-coach { position: fixed; z-index: 66; width: 300px; background: var(--bg1); border: 1px solid var(--cyan); border-radius: 9px; padding: 11px 14px; box-shadow: 0 14px 40px color-mix(in srgb, var(--bg0) 85%, transparent); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; color: var(--fg); }
 .fr-coach b { color: var(--strong); }
@@ -642,6 +647,12 @@ body.ov-open .grid.has-zoom:not(.zoom-alone) { grid-template-columns: minmax(0, 
 .fr-coach.below::before { top: -7px; transform: rotate(45deg); }
 .fr-coach.above::before { bottom: -7px; transform: rotate(225deg); }
 .fr-coach[hidden], .fr-ring[hidden] { display: none; }
+.fr-coach.side::before { display: none; }
+.type-note { flex: none; padding: 4px 8px; background: var(--bg1); border-top: 1px solid var(--amber); color: var(--amber); font: 700 12px var(--mono); }
+/* While the tour shows (html.tour-running, renderer.js demoQuiet): one signal, on the pane the card points at. Everything
+   else that would say the same, and every module's toolbar button, strip and tile line, waits until the tour ends. */
+html.tour-running :is(#pj-attn, #pj-elsewhere, #pj-strip, #st-sum, #st-demo, .ft-pill, .ft-slot, .ft-tilebar, .ft-note) { display: none !important; }
+html.tour-running #tabs .tab .tab-name::after { content: none !important; }
 .fr-ring { position: fixed; z-index: 65; border: 2px solid var(--cyan); border-radius: 6px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--cyan) 20%, transparent); pointer-events: none; }
 /* demo progress in the status line */
 #status .fr-prog { gap: 10px; }
@@ -764,3 +775,6 @@ html.ux-new #toolbar :is(#btn-overview, #btn-open, #btn-new, #btn-files, #btn-pa
   html.ui-classic #toolbar #btn-new { display: none; } /* ⌘D, ⌘⇧P */
   html.ui-classic #tabs { min-width: 90px; }
 }
+
+/* the permanent mark while agents' tiles are not asked about (trust.js) */
+#toolbar #btn-trust { border-color: #ffb454; color: #ffb454; } /* the warning: must beat #toolbar button and every appearance */

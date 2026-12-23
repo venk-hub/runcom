@@ -2,6 +2,98 @@
 
 All notable changes to Runcom. Newest first. The version number lives in `package.json` only.
 
+## [1.4.0] - 2026-12-23
+
+Most of what is new here was tested in hidden test copies with scripted stand-in agents, not with real Claude Code or Codex and not by hand. See Known limits.
+
+### Decide and review
+
+- **Decide (⌘⇧J).** The questions waiting for you, one card at a time; answer from the card, and nothing is sent until you press a key or click.
+- **Saved answers (⌥⌘R).** After you give the same answer three times to the same simple, read-only Codex command, Runcom offers to save it. A saved answer is shown to you as "your usual"; it never answers for you.
+- **Next up (⌘Y).** A short list at the top of the Overview of what is waiting on you. Agents can add to it with `runcom foryou add`.
+- **Review finished work (⌥⌘V).** Agents hand in files with `runcom submit`; you mark them and press Send to give your decisions to the lead.
+- **Results from helpers (⌥⌘U).** Pages and notes that agents put in the project's `.runcom/shelf/` folder, readable inside Runcom.
+- **Dawn brief.** **Brief: what happened while you were away** in the command palette: what is waiting on you, what failed or stopped early, what finished, which files changed and what Runcom cannot tell. After more than an hour away, one line offers it; it never opens by itself.
+- **Before and after.** For images and HTML pages an agent changed: the earlier and the present version side by side, with what differs outlined. Runcom keeps copies of such files automatically while an agent works (200 MB at most, on your Mac); open the view from the command palette or the button on a tile.
+
+### Teams
+
+- **Say what you want done (⌘⇧↵).** A lead agent is asked to propose a team and each job without starting anything; you choose which jobs to keep and press Start. ⌘⇧L chooses the lead.
+- **Saved teams (⌘⇧Y).** Save a team's roles and instructions and send them to a lead again.
+- **Find or send (⌘⇧K).** Jump to a tile, send it a message with `@name`, or see what is waiting.
+- **Team wall (⌘⇧O).** One large card per tile in the project, with its state in words and shape; Return goes to the tile.
+- **Park finished agents.** **Park this tile** or **Park all finished** in the command palette (or `runcom park`) ends a finished Claude Code process to free its memory and keeps the tile; Return on it continues the same conversation. Claude Code only.
+- **Clips (⌥⌘Y).** Keep reports and pieces of text while Runcom runs, and type one into a tile without pressing Return for you.
+
+### Notes and setup
+
+- **Shared notes.** `RUNCOM.md` in the project folder holds facts agents and you share: `runcom remember "<sentence>"`, or **⌥⌘M**. Notes that came with a folder are shown to you before agents are told to read them.
+- **Set up for agents.** A card offers to add the Runcom section to `CLAUDE.md` and `AGENTS.md` and to create `RUNCOM.md`, **Show what will be added** gives you the exact text first. It can be undone until you quit.
+- **Teach it once.** **Make this a lesson** in the command palette (⌘⇧P) writes a one-line lesson into `CLAUDE.md`, `AGENTS.md` and `RUNCOM.md`, only when you press **Add lesson**. Agents already running have not read it.
+- **Don't ask again in this project.** A third button on the permission question, and **View › Agents May Use Any Tile in This Project Without Asking**; **View › Never Ask Before Agents Use Tiles (All Projects)** does it everywhere. Off unless you switch it on; a mark in the toolbar switches it off.
+- **A clearer "Show me around".** Every card names one action, and the practice run without AI is preselected.
+
+### Files
+
+- **Read-only file viewer.** Click a file in the explorer, or **Open file…** in the command palette: code with syntax colours, rendered Markdown, images, and changes against the last git commit. Only files inside an open project are shown.
+
+### Reliability
+
+- **"Stopped early?"** An agent that was asked to report and came to rest without doing so is marked, with where that judgement came from and how long ago.
+- **What happened to a message.** `runcom send` ends by saying whether the text was delivered, only typed, or cannot be told.
+- **A tile that gets no terminal says why** instead of staying blank.
+
+### Fixed
+
+- **Terminal leak.** 1.3.1 held one terminal for every tile opened until you quit it. A Mac has a limited number of them, so after enough tiles no app could open another. Each tile now holds one while it is open and none after.
+- **Closing a tile ends what was started in it.** Programs started there with `nohup` or `disown` used to keep running after the tile was closed or Runcom quit; they are now ended, without a warning. A program that has detached completely (a tmux server, a daemon) is left running.
+- **Two smaller leaks.** A closed tile no longer leaves behind the file handle that watched its shell, or its late output in memory.
+- **The packaged app is checked to carry the patched terminal library.**
+- **Resume all does what it says.** It runs the resume command where the conversation is known exactly. A guessed one is typed but not run, and the pane says "Check this command, then press Return". `runcom resume` still only types.
+- **Claude Code is recognised as an agent.** Its process is named `claude.exe`, so in 1.3.0 and 1.3.1 the safeguards of `runcom send` were not active with it. `send` now refuses a brief typed at a question Claude Code is showing, and a brief that starts with `!` or `/`. `runcom start --trust` answers Claude Code's trust question by the keys read off the screen.
+- **Several agents in one folder.** When an agent's conversation cannot be told apart from another's, Runcom offers to start the agent plain and no longer offers "continue the latest one", which could open the other agent's conversation.
+- A key that is still held down no longer reaches a terminal it was not pressed in.
+- `runcom run` accepts `--timeout` before the pane, right after it, or at the end.
+- `runcom list` marks with `+` only the panes you may drive now.
+- A test copy of Runcom that runs on its own data folder no longer takes messages meant for your normal copy.
+
+### Known limits
+
+- **⌘W while Before and after is open can close the terminal tile behind it.** A tile with nothing running closes without asking. Workaround: close the view with Esc.
+- **Shared notes are not kept out of git.** `RUNCOM.md` sits in the project folder and can be committed like any file. Workaround: add it to `.gitignore` if the notes are private.
+- **Shared notes are approved once per folder.** Later changes to `RUNCOM.md`, for example from `git pull`, are not asked about again. Workaround: read it after pulling.
+- **Not every agent is told about the notes.** One you start by hand in a folder that was not set up is not. Workaround: use Set up for agents.
+- **Undo on the setup card lasts until you quit.** Workaround: `runcom init --remove` in that folder.
+- **"Stopped early?" is a judgement and can be wrong.** A program that reports no state may show "only typed" although it took the message. Workaround: read the tile.
+- **Before and after watches images and HTML pages only**, within size and count limits, so a large project is watched in part. Workaround: open the subfolder that holds the results as its own project.
+- **Previews in Results from helpers and Review run no scripts**, so charts drawn by script are missing, and a box with its own scrollbar cannot be scrolled. Workaround: open the page in your browser.
+- **Saved teams start with empty instruction boxes.** Workaround: type each role's instructions once, then save.
+- **⌘⇧↵ does not hide the list of a started team.** Workaround: Clear plan.
+- **A parked tile still holds one terminal.** Workaround: close tiles you will not wake.
+- **Waking does not restore start options** such as the permission mode. Workaround: set the mode again after waking.
+- **The Overview shows a parked tile as "at prompt".** Workaround: look at the card on the tile, or `runcom list`.
+- **After a restart, a lead may be unable to park or wake a helper it opened.** Workaround: press Return on the card yourself.
+- **A tile you move out of a project where Runcom does not ask again can undo that move, back in, without being asked.** Workaround: close the tile or click the toolbar mark.
+- **A lesson removed in the Notes panel is removed from `RUNCOM.md` only.** Workaround: remove it under **Lessons in this project**.
+- **"It came back" on a lesson is counted by hand.** Workaround: press it in the lessons list when the mistake returns.
+- **On the Team wall, a tile that only rang the bell says "wants you" but is counted in "needs you".** Workaround: read the card.
+- **Team wall opened from the command palette while in the Overview: Esc lands in the tile.** Workaround: open and close it with ⌘⇧O.
+- **On the Team wall, a killed agent can show "working" for about 10 seconds.** Workaround: wait, or open the tile.
+- **Next up and Decide name a tile that stopped early only when nothing else is waiting.** Workaround: open the Overview.
+- **The "stopped early?" mark does not survive a restart.** Workaround: check helpers after restarting.
+- **In a team plan, a job you left out is matched by its role and folder:** if the lead renames it, it comes back ticked. Workaround: check the list before pressing Start.
+- **The brief's offer cannot be reached by keyboard from a tile.** Workaround: ⌘⇧P, type "brief".
+- **The brief cannot jump to a tile in another window, or to a closed one.** Workaround: switch window yourself.
+- **In the brief, a deleted file shows "time unknown"** and may have been deleted before you left. Workaround: check with git.
+- **Saying "No" to Claude Code's folder-trust question is not listed as a failure in the brief.** Workaround: none needed; the tile is back at its shell.
+- **The brief has not been checked with a real sleep or screen lock, or with Codex.** Workaround: if no line is offered, open it with ⌘⇧P, "brief".
+- **Closing a tile also ends `nohup` and `disown` jobs, without asking.** The question before closing looks only at the program in front. Workaround: run work that must outlive the tile outside Runcom.
+- **After you type `exit` in a tile, `nohup` jobs keep running.** Workaround: close the tile with ✕ or `runcom close` instead.
+
+### Previous version
+
+1.3.1 stays available: [Runcom-1.3.1-arm64.dmg](https://github.com/venk-hub/runcom/releases/download/v1.3.1/Runcom-1.3.1-arm64.dmg). It has the terminal leak described above.
+
 ## [1.3.1] - 2026-12-20
 
 ### Fixed

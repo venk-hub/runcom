@@ -1,0 +1,18 @@
+{
+  "since": 1798000000000, "now": 1798036000000, "sinceWhy": "away",
+  "done": [
+    { "jid": "aaaaaa11", "pane": 3, "name": "tests", "project": "shop", "tab": "Eng", "agent": "claude", "at": 1798010000000, "open": true, "claim": "All 40 tests pass (reports/tests.md)", "note": "" },
+    { "jid": "aaaaaa22", "pane": 4, "name": "", "project": "shop", "tab": "Eng", "agent": "codex", "at": 1798012000000, "open": false, "claim": "", "note": "Finished a turn and sent no report" }
+  ],
+  "failed": [
+    { "jid": "aaaaaa33", "pane": 5, "name": "deploy", "project": "shop", "tab": "Ops", "agent": "claude", "at": 1798020000000, "open": true, "claim": "", "note": "Reported an error: build failed" }
+  ],
+  "files": [
+    { "root": "/tmp/shop", "label": "shop", "branch": "main",
+      "commits": [ { "hash": "1a2b3c4", "subject": "Add checkout test", "at": 1798009000000 } ],
+      "files": [ { "path": "src/checkout.js", "change": "committed", "at": 1798009000000 }, { "path": "notes.md", "change": "not committed", "at": 1798019000000 }, { "path": "old.js", "change": "deleted", "at": 0 } ],
+      "total": 3 }
+  ],
+  "unknown": [ { "text": "Runcom was closed from 02:10 to 07:45. What agents did then is not known." } ],
+  "elsewhere": [ { "project": "site", "projectRoot": "/tmp/site", "count": 2 } ]
+}

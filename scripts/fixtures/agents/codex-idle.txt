@@ -1,0 +1,30 @@
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+• Working (0s • esc to interrupt)
+ 
+                                                                                      
+› Ask Codex to do anything                                                            
+                                                                                      
+  GPT-6-Luna medium · /private/tmp/rct-agents/x1 · Reply with the word ok. When you
+  finish, run: runcom msg 1…
+  ← for agents · ? for shortcuts

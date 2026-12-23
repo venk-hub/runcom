@@ -1,0 +1,20 @@
+/* The "Set up this folder for agents?" card: bottom right, above the status line; it covers no dialog. */
+.setup-card { position: fixed; right: 14px; bottom: 96px; z-index: 40; width: 380px; max-width: calc(100vw - 28px); max-height: calc(100vh - 150px); overflow: auto;
+  box-sizing: border-box; padding: 14px 16px; background: var(--bg2); color: var(--fg); border: 1px solid var(--edge); border-radius: 8px; font-size: 13px; line-height: 1.45; }
+.setup-card h3 { margin: 0 0 4px; font-size: 14px; color: var(--strong); }
+.setup-card p { margin: 8px 0; }
+.setup-card .setup-small { color: var(--dim); }
+.setup-card .setup-came { color: var(--amber); }
+.setup-card.setup-done p { margin: 0; }
+.setup-card .setup-folder { color: var(--dim); overflow-wrap: anywhere; }
+.setup-card ul { margin: 8px 0; padding-left: 18px; }
+.setup-card .setup-link { background: none; border: 0; padding: 0; color: var(--cyan); text-decoration: underline; cursor: pointer; font: inherit; }
+.setup-card .setup-exact { max-height: 30vh; overflow: auto; }
+.setup-card .setup-exact b { display: block; margin-top: 8px; }
+.setup-card pre { margin: 4px 0 0; padding: 8px; background: var(--bg0); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+.setup-card .setup-error { color: var(--amber); margin: 8px 0 0; }
+.setup-card .setup-buttons { display: flex; gap: 8px; margin-top: 12px; }
+.setup-card .setup-buttons button { font: inherit; padding: 4px 14px; border-radius: 5px; border: 1px solid var(--line2); background: var(--bg1); color: var(--fg); cursor: pointer; }
+.setup-card .setup-buttons .setup-yes { border-color: var(--neon); color: var(--neon); font-weight: 600; }
+.setup-card .setup-buttons button:disabled { opacity: .45; cursor: default; }
+.setup-card button:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }

@@ -2,6 +2,7 @@
 // No Electron and no real shells: panes are stand-ins, and the person's answers come from a scripted consent()
 // function. Uses its own temporary socket and mail folder, never the shared /tmp/gridterm-mail-<uid>.
 // Exit code 0 when every check passes.
+require('./temp-clean');
 const net = require('net');
 const fs = require('fs');
 const os = require('os');
@@ -420,7 +421,26 @@ c.on('error', () => process.exit(1));`);
         const first = jr.pickConversation('claude', { start: t0, args: [] }, [{ start: t0 + 6000 }], files);
         const second = jr.pickConversation('claude', { start: t0 + 6000, args: [] }, [{ start: t0 }], files);
         const odd = jr.pickConversation('claude', { start: t0, args: [] }, [{ start: t0 + 6000 }], [files[0]]);
-        return first.id === U.a && second.id === U.b && first.how === 'matched' && odd.how !== 'matched';
+        return first.id === U.a && first.how === 'matched' && second.how !== 'matched' && !/continue/.test(jr.resumeCommand('claude', second)) && odd.how !== 'matched';
+      })(), '');
+    check('journal: three agents in one folder, none matched: the plain command is offered, never --continue, and it says so',
+      (() => {
+        const old = [{ id: U.old, birth: t0 - 60000, mtime: t0 - 1000 }];
+        const picks = [0, 1, 2].map((i) => jr.pickConversation('claude', { start: t0 + i * 1000, args: [] }, [0, 1, 2].filter((j) => j !== i).map((j) => ({ start: t0 + j * 1000 })), old));
+        const cmds = picks.map((c) => jr.resumeCommand('claude', c));
+        return picks.every((c) => c.how === 'unmatched' && !c.id) && cmds.every((c) => c === 'claude') && !cmds.some((c) => /continue/.test(c));
+      })(), '');
+    check('journal: records carried over a restart: with other agents in the folder "--continue" becomes the plain command; an id stays; a lone agent keeps it',
+      (() => {
+        const rec = (agent, cwd, typed) => ({ agent, cwd, typed, how: 'guess', id: U.old });
+        const three = [rec('claude', '/w/x', 'claude --continue'), rec('claude', '/w/x', `claude --resume ${U.a}`), rec('claude', '/w/x', 'claude --continue')];
+        const n = jr.guardShared(three);
+        const lone = [rec('claude', '/w/y', 'claude --continue'), rec('claude', '/w/x2', 'claude --continue')];
+        jr.guardShared(lone);
+        const mixed = [rec('codex', '/w/z', 'codex resume --last'), rec('claude', '/w/z', 'claude --continue')]; // different agents: they do not share a conversation list
+        jr.guardShared(mixed);
+        return n === 2 && three[0].typed === 'claude' && three[2].typed === 'claude' && three[0].how === 'unmatched' && three[1].typed === `claude --resume ${U.a}`
+          && lone.every((r) => /--continue/.test(r.typed)) && mixed[0].typed === 'codex resume --last' && mixed[1].typed === 'claude --continue';
       })(), '');
     check('journal: secrets in free text are masked (key=value, bearer tokens, URLs with a password, key prefixes), ordinary text is kept',
       (() => { const t = jr.redact('use api_key=abc123def and Bearer abcdefghijklmnop, https://u:pw@host/x, sk-abcdefghijklmnopqrstuv, ghp_abcdefghijklmnopqrstuvwx; fix the login test'); return !/abc123def|abcdefghijklmnop|:pw@|sk-abcd|ghp_abcd/.test(t) && /fix the login test/.test(t); })(), '');
@@ -736,6 +756,184 @@ c.on('error', () => process.exit(1));`);
     const unknown = await call(1, 'a-future-op', {}, { sock: gsock });
     check('notice gate: an op that does not exist is not run', !unknown.ok, JSON.stringify(unknown));
     gsrv.close();
+  }
+
+  // Two copies of the app on one Mac share the drop folder: a message one of them should get must never show up in the other.
+  {
+    const shared = path.join(tmp, 'mail-two');
+    const mkInst = (name, extra) => {
+      const pn = new Map(); const written = [];
+      pn.set(1, { p: { pid: process.pid, process: 'zsh', write() {} }, wc, lastOut: 0, taps: new Set() });
+      pn.set(2, { p: { pid: process.pid, process: 'zsh', write(d) { written.push(d); } }, wc, lastOut: 0, taps: new Set() });
+      const sock = path.join(tmp, `${name}.sock`);
+      const srv = control.start({ notice: control.noticeAccepted, sockPath: sock, panes: pn, ask: async (_w, op) => (op === 'state' ? [] : {}), shellName: 'zsh', cwdOf: async () => '/tmp', consent: async () => ({ ok: true }), mailDir: shared, peerCheck: async () => true, ...extra });
+      return { srv, sock, written };
+    };
+    const A = mkInst('inst-a', { sharedDrop: false });
+    const B = mkInst('inst-b', { sharedDrop: false });
+    const D = mkInst('inst-default', { sharedDrop: true });
+    await waitFor(() => fs.existsSync(A.sock) && fs.existsSync(B.sock) && fs.existsSync(D.sock));
+    const drop = (name, o) => fs.writeFileSync(path.join(shared, name), JSON.stringify({ to: '1', from: 2, ...o }));
+    const got = async (inst) => ((await call(1, 'inbox', {}, { sock: inst.sock })).messages || []).map((m) => m.text);
+    drop('p1.json', { text: 'no credential, no token' });
+    await sleep(1600);
+    const ta = await got(A), tb = await got(B), td = await got(D);
+    check('mail drop: a message with no credential and no token is not taken by a non-default copy', !ta.includes('no credential, no token') && !tb.includes('no credential, no token'), `${ta}|${tb}`);
+    check('mail drop: the default copy takes it, as before', td.includes('no credential, no token'), td.join(','));
+    // the reply token of a task: only the copy that issued it takes the message
+    const sent = await call(1, 'send', { target: '2', text: 'Task {token} end', raw: true }, { sock: A.sock });
+    const tok = (/Task ([0-9a-f]{16,}) end/.exec(A.written.join('')) || [])[1];
+    check('mail drop: A issued a reply token for its worker', sent.ok && !!tok, JSON.stringify(sent) + A.written.join('|'));
+    drop('p2.json', { text: 'report for A', token: tok });
+    await sleep(1600);
+    const ta2 = await got(A), tb2 = await got(B), td2 = await got(D);
+    check('mail drop: a message with A\'s token reaches A', ta2.includes('report for A'), ta2.join(','));
+    check('mail drop: and never B, nor the default copy', !tb2.includes('report for A') && !td2.includes('report for A'), `${tb2}|${td2}`);
+    drop('p3.json', { text: 'unknown token', token: 'f'.repeat(32) });
+    await sleep(1600);
+    const all3 = [...await got(A), ...await got(B), ...await got(D)];
+    check('mail drop: a token nobody issued is delivered to nobody', !all3.includes('unknown token'), all3.join(','));
+    check('mail drop: the message stays in the folder for its owner (cleared later, not by a copy that is not the owner)', fs.existsSync(path.join(shared, 'p3.json')));
+    A.srv.close(); B.srv.close(); D.srv.close();
+  }
+
+  // "list" marks "+" only for panes the caller may drive NOW: a driver restored after a restart is not a permission.
+  {
+    const lp = new Map();
+    lp.set(1, { p: { pid: process.pid, process: 'zsh', write() {} }, wc, lastOut: 0, taps: new Set() });
+    lp.set(2, { p: { pid: process.pid, process: 'zsh', write() {} }, wc, lastOut: 0, taps: new Set(), driver: 1 }); // as restored by the journal
+    lp.set(3, { p: { pid: process.pid, process: 'zsh', write() {} }, wc, lastOut: 0, taps: new Set(), createdBy: 1 });
+    const lsock = path.join(tmp, 'listmark.sock');
+    const lsrv = control.start({ notice: control.noticeAccepted, sockPath: lsock, panes: lp, ask: async (_w, op) => (op === 'state' ? [{ id: 1 }, { id: 2 }, { id: 3 }] : {}), shellName: 'zsh', cwdOf: async () => '/tmp', consent: async () => ({ ok: false }), mailDir: path.join(tmp, 'mail-listmark'), peerCheck: async () => true });
+    await waitFor(() => fs.existsSync(lsock));
+    const l = await call(1, 'list', {}, { sock: lsock });
+    const row = (id) => ((l.panes || l.list || l.rows || []).find((x) => x.id === id) || {});
+    check('list: a pane whose driver was restored, with no permission, is not marked "+"', row(2).mine === false && row(2).id === 2, JSON.stringify(l).slice(0, 300));
+    check('list: a pane the caller created is marked "+"', row(3).mine === true, JSON.stringify(row(3)));
+    lsrv.close();
+  }
+
+  // ----- "Don't ask" (trust.js): switched on by the person, per project or for the app -----
+  {
+    const { createTrust } = require('../trust');
+    const tp = new Map();
+    const writes = [];
+    for (const id of [1, 2, 3]) tp.set(id, { p: { pid: process.pid, process: 'zsh', write(d) { writes.push([id, d]); } }, wc, lastOut: 0, taps: new Set() });
+    const projects = [{ projectId: 1, uid: 'a'.repeat(32), name: 'api', root: '/w/api', panes: [1, 2] }, { projectId: 2, uid: 'b'.repeat(32), name: 'docs', root: '/w/docs', panes: [3] }];
+    const file = path.join(tmp, 'trust.json');
+    const store = createTrust({ file });
+    const qs = [];
+    let reply = { ok: false };
+    const tsock = path.join(tmp, 'trust.sock');
+    const tsrv = control.start({ trust: store, notice: control.noticeAccepted, sockPath: tsock, panes: tp, ask: async (_w, op) => (op === 'projects' ? projects : op === 'state' ? [{ id: 1 }, { id: 2 }, { id: 3 }] : {}),
+      shellName: 'zsh', cwdOf: async () => '/tmp', consent: async (_w, q) => { qs.push(q); return reply; }, mailDir: path.join(tmp, 'mail-trust'), peerCheck: async () => true });
+    await waitFor(() => fs.existsSync(tsock));
+    const read = (from, id) => call(from, 'read', { target: String(id), lines: 5 }, { sock: tsock });
+    const off = await read(1, 2);
+    check('trust: off by default, so the person is asked, with a third button in one project', off.ok === false && qs.length === 1 && /again in this project/.test(qs[0].always || '') && /can read and type into the other tiles/.test(qs[0].detail), JSON.stringify(qs[0]));
+    await read(1, 3);
+    check('trust: no third button when the tiles are in two projects', qs.length === 2 && !qs[1].always);
+    reply = { ok: true, always: true };
+    const yes = await read(2, 1);
+    check('trust: the third button allows and switches the project on', yes.ok !== false && store.has(projects[0]) && !store.has(projects[1]), JSON.stringify(yes));
+    reply = { ok: false };
+    const n = qs.length;
+    const same = await read(1, 2);
+    check('trust: then no sheet inside that project, also after an earlier refusal', same.ok !== false && qs.length === n, JSON.stringify(same));
+    const other = await read(1, 3);
+    check('trust: a tile of another project is still asked about', other.ok === false && qs.length === n, JSON.stringify(other)); // refused a moment ago: held, not allowed
+    const fromOther = await read(3, 1);
+    check('trust: a tile of another project still asks to come in', fromOther.ok === false && qs.length === n + 1 && !qs[n].always);
+    const status = await call(1, 'consent', {}, { sock: tsock });
+    check('trust: consent status says so', status.projectOn === true && status.all === false && status.project === 'api', JSON.stringify(status));
+    check('trust: saved in the app data file and read back', createTrust({ file }).has(projects[0]));
+    store.set(projects[0], false);
+    const after = await read(2, 1); // never refused, and it got through above only because of the switch
+    check('trust: switched off, the next command asks again (nothing was granted)', after.ok === false && qs.length === n + 2, JSON.stringify(after));
+    store.setAll(true);
+    const any = await read(3, 2);
+    check('trust: "never ask" covers every project', any.ok !== false && qs.length === n + 2 && (await read(1, 3)).ok !== false, JSON.stringify(any));
+    store.setAll(false);
+    store.set(projects[0], true);
+    const m = qs.length;
+    projects[1] = { projectId: 2, uid: 'c'.repeat(32), name: 'api', root: '/w/api', panes: [3] }; // a look-alike: same name and folder
+    const alike = await read(3, 2); // a pair not refused a moment ago, so a sheet can appear
+    check('trust: a look-alike project (same name and folder, another id) still asks', alike.ok === false && qs.length === m + 1, JSON.stringify(alike));
+    const wc2 = { ...wc };
+    tp.set(4, { p: { pid: process.pid, process: 'zsh', write() {} }, wc: wc2, lastOut: 0, taps: new Set() });
+    projects[0].panes = [1, 2, 4];
+    const across = await read(4, 2);
+    check('trust: the same project id in another window still asks', across.ok === false && qs.length === m + 2, JSON.stringify(across));
+    projects[0].panes = [1, 2];
+    // Both tiles INSIDE a look-alike (the project closed and made again, or one in another window): asked.
+    const real = projects[0];
+    projects[0] = { ...real, uid: 'd'.repeat(32), panes: [4, 3] };
+    projects[1] = { projectId: 2, uid: 'b'.repeat(32), name: 'docs', root: '/w/docs', panes: [] };
+    const k = qs.length;
+    const inside = await read(4, 3);
+    check('trust: two tiles inside a same-name same-folder project that was never switched on are asked about', inside.ok === false && qs.length === k + 1, JSON.stringify(inside));
+    check('trust: without an id nothing is ever switched on', !store.has({ name: 'api', root: '/w/api' }) && (store.set({ name: 'x', root: '/x' }, true), !store.has({ name: 'y', root: '/y' })));
+    projects[0] = { ...real, name: 'renamed' };
+    check('trust: a renamed project keeps its switch', store.has(projects[0]));
+    projects[0] = real;
+    projects[1] = { projectId: 2, uid: 'c'.repeat(32), name: 'api', root: '/w/api', panes: [3] };
+    const listed = await call(1, 'projects', {}, { sock: tsock });
+    check('trust: runcom projects never shows the ids', listed.ok !== false && !/"uid"/.test(JSON.stringify(listed)), JSON.stringify(listed));
+    // Gaps beside the switch: what an outside tile is told when it comes in, and the commands that look only at grants.
+    const tabs = () => projects.map((p) => ({ tabId: p.projectId, index: 1, name: `t${p.projectId}`, panes: p.panes, project: p.name, projectId: p.projectId, projectShown: true }));
+    const esock = path.join(tmp, 'trust-enter.sock');
+    const eq = [];
+    const moves = [];
+    const e = control.start({ trust: store, notice: control.noticeAccepted, sockPath: esock, panes: tp, shellName: 'zsh', cwdOf: async () => '/tmp', mailDir: path.join(tmp, 'mail-trust-enter'), peerCheck: async () => true,
+      consent: async (_w, q) => { eq.push(q); return { ok: true }; },
+      ask: async (_w, op) => (op === 'projects' ? projects : op === 'tabs' ? tabs() : op === 'state' ? [{ id: 1 }, { id: 2 }, { id: 3 }] : op === 'movePeek' ? { ids: [2] } : op === 'moveUndo' ? (moves.push(1), { steps: 1, text: '' }) : op === 'new' ? { ids: [] } : {}) });
+    await waitFor(() => fs.existsSync(esock));
+    store.set(projects[0], false);
+    const enter = () => call(3, 'new', { project: 'renamed-api', count: 1 }, { sock: esock });
+    projects[0] = { ...real, name: 'renamed-api' };
+    await enter();
+    check('trust: coming into a project that is not switched on says nothing about that', eq.length === 1 && !/every tile|without asking|no question/i.test(eq[0].detail), JSON.stringify(eq[0]));
+    store.set(projects[0], true);
+    await enter();
+    check('trust: a yes given before the switch was on is asked again, and says what it reaches', eq.length === 2 && eq[1].detail !== eq[0].detail, JSON.stringify(eq[1]));
+    projects[0] = { ...real, name: 'renamed-api', panes: [1, 2] };
+    const undone = await call(1, 'move', { undo: true }, { sock: esock });
+    check('trust: move --undo works with the switch on', undone.ok !== false && moves.length === 1, JSON.stringify(undone));
+    const shown = await call(1, 'focus', { target: '2' }, { sock: esock });
+    check('trust: focus works with the switch on', shown.ok !== false, JSON.stringify(shown));
+    e.close();
+    store.set(projects[0], false);
+    projects[0] = real;
+    store.set(projects[0], true);
+    const gated = control.start({ trust: store, notice: { require: async () => false }, sockPath: path.join(tmp, 'trust-gate.sock'), panes: tp, ask: async (_w, op) => (op === 'projects' ? projects : {}), shellName: 'zsh', cwdOf: async () => '/tmp', consent: async () => ({ ok: true }), mailDir: path.join(tmp, 'mail-trust-gate'), peerCheck: async () => true });
+    await waitFor(() => fs.existsSync(path.join(tmp, 'trust-gate.sock')));
+    const held = await call(1, 'read', { target: '2', lines: 5 }, { sock: path.join(tmp, 'trust-gate.sock') });
+    check('trust: the first-launch notice still applies with the switch on', held.ok === false && /first-launch notice/.test(held.error), JSON.stringify(held));
+    gated.close();
+    store.set(projects[0], false);
+    // The session is a plain file: the switch holds after a restart only for the project exactly as it was saved.
+    const rfile = path.join(tmp, 'trust-rec.json');
+    const uid = 'e'.repeat(32);
+    const snap = () => ({ v: 2, tabs: [{ name: 'a', panes: [{ jid: 'p1', cwd: '/w/api', cmd: '' }] }, { name: 'd', panes: [{ jid: 'p2', cwd: '/w/docs', cmd: '' }] }],
+      projects: [{ uid, name: 'api', root: '/w/api', tabs: [0] }, { uid: 'f'.repeat(32), name: 'docs', root: '/w/docs', tabs: [1] }] });
+    const rec = createTrust({ file: rfile });
+    rec.set({ uid, root: '/w/api' }, true);
+    rec.record([snap()]);
+    const onAfter = (edit) => { const x = snap(); edit(x); return createTrust({ file: rfile }).check(x, [x]).projects.filter((p) => p.uid && createTrust({ file: rfile }).has(p)).map((p) => p.name); };
+    check('trust: an untouched session keeps the switch', onAfter(() => {}).join() === 'api');
+    check('trust: the id moved onto another project is not believed', onAfter((x) => { Object.assign(x.projects[1], { uid, root: '/w/api' }); x.projects[0].uid = ''; }).length === 0);
+    check('trust: another tile put into the project turns it off', onAfter((x) => { x.projects[0].tabs = [0, 1]; x.projects[1].tabs = []; }).length === 0 && onAfter((x) => { x.tabs[0].panes.push(x.tabs[1].panes[0]); }).length === 0);
+    // QA's case: the other project pushed past the 64 that are restored, so its tabs would fall into the switched-on one.
+    check('trust: padding the project list turns it off', onAfter((x) => { const [api, docs] = x.projects; x.projects = [api, ...Array.from({ length: 63 }, () => ({ tabs: [] })), docs]; }).length === 0);
+    check('trust: the order of the projects is part of what was saved', onAfter((x) => { x.projects.reverse(); }).length === 0);
+    check('trust: a tab no project claims turns it off', onAfter((x) => { x.tabs.push(x.tabs[1]); }).length === 0);
+    check('trust: the id used twice turns it off', onAfter((x) => { x.projects.push({ ...x.projects[0] }); }).length === 0);
+    rec.record([{ v: 2, tabs: [snap().tabs[1]], projects: [{ ...snap().projects[1], tabs: [0] }] }]);
+    check('trust: a closed project\'s switch is removed', !createTrust({ file: rfile }).has({ uid, root: '/w/api' }));
+    fs.writeFileSync(file, '{"v":1,"all":true,"projects":[]}'); // what a program in a tile could write
+    const sealed = createTrust({ file, seal: (t) => Buffer.from(`K${t}`), unseal: (b) => { const s = b.toString(); if (s[0] !== 'K') throw new Error('not ours'); return s.slice(1); } });
+    check('trust: with the app\'s seal, a file written by anyone else reads as off', sealed.all() === false && sealed.count() === 0);
+    tsrv.close();
   }
 
   server.close();

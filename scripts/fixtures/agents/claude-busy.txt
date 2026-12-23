@@ -1,0 +1,14 @@
+  /tmp/rct-agents/w1/approval-test.txt                                                
+  
+⏺ Bash(touch /tmp/rct-agents/w1/approval-test.txt)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Write a 150 word story about a lighthouse. Do not use tools.                        
+
+✢ Beboppin'… 
+  ⎿  Tip: Use /theme to change the color theme
+
+──────────────────────────────────────────────────────────────────────────────────────
+❯ 
+──────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · esc to interrupt

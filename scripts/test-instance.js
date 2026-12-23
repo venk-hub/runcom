@@ -3,13 +3,14 @@
 // folders, no window, no UI automation). Stops only the processes it started.
 //   node scripts/test-instance.js        (npm run test:instance)     about 30 s
 'use strict';
+require('./temp-clean');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const electron = require(path.join(root, 'node_modules', 'electron'));
+const electron = require('./hidden-electron');
 const tmp = fs.mkdtempSync('/tmp/gti-');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;

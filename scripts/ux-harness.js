@@ -3,6 +3,7 @@
 // a screenshot of the hidden window). Used by scripts/test-ux.js. No UI automation, nothing is clicked on a real screen.
 //   const r = await runApp({ profile: 'fresh' | 'existing', appearance: 'void', js: 'async code that returns a JSON-able value', shot: '/path.png', session: {…} })
 'use strict';
+require('./temp-clean');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -28,10 +29,10 @@ function runApp({ profile = 'fresh', appearance = 'void', js, shot, root, delay 
   for (const [k, v] of Object.entries(process.env)) if (!k.startsWith('GRIDTERM_') && k !== 'ELECTRON_RUN_AS_NODE') env[k] = v;
   Object.assign(env, { GRIDTERM_HIDDEN: '1', GRIDTERM_USER_DATA: data, GRIDTERM_SHIM_DIR: shim, GRIDTERM_APPEARANCE: appearance,
     GRIDTERM_SHOT: shot || path.join(data, 'unused.png'), GRIDTERM_SHOT_DELAY: String(delay), GRIDTERM_JS: js, ...extraEnv });
-  const exe = require(path.join(ROOT, 'node_modules', 'electron'));
+  const exe = require('./hidden-electron');
   return new Promise((resolve) => {
     let out = '';
-    const child = spawn(exe, [ROOT], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = stopWithMe(spawn(exe, [ROOT], { env, stdio: ['ignore', 'pipe', 'pipe'] }));
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
     let finished = false;
@@ -47,10 +48,11 @@ function runApp({ profile = 'fresh', appearance = 'void', js, shot, root, delay 
         for (const d of [data, shim, ...(root ? [] : [folder])]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 });
         resolve(result);
       };
-      if (child.exitCode !== null) return clean();
+      if (hasExited(child)) return clean();
       child.once('exit', () => setTimeout(clean, 300));
+      const hard = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 4000);
+      child.once('exit', () => clearTimeout(hard)); // left running, it keeps the test process open 4 s for nothing
       try { child.kill('SIGTERM'); } catch {}
-      setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, 4000);
     };
     const timer = setTimeout(() => done('timeout'), timeout);
     child.on('exit', () => done('exit'));
@@ -60,4 +62,15 @@ function runApp({ profile = 'fresh', appearance = 'void', js, shot, root, delay 
   });
 }
 
-module.exports = { runApp, existingSession };
+// A child killed by a signal has no exit code, only a signal: waiting for another 'exit' from it would hang.
+const hasExited = (child) => child.exitCode !== null || child.signalCode !== null;
+
+// Every hidden instance a test starts is stopped by its own PID if the test process ends first (a failure that skips the
+// close, process.exit, a signal). A test process killed outright runs nothing: main.js quits an instance that lost its parent.
+const mine = new Set();
+const stopMine = () => { for (const c of mine) if (!hasExited(c)) { try { c.kill('SIGKILL'); } catch {} } };
+process.on('exit', stopMine);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(sig, () => { stopMine(); process.kill(process.pid, sig); });
+function stopWithMe(child) { mine.add(child); child.once('exit', () => mine.delete(child)); return child; }
+
+module.exports = { runApp, existingSession, hasExited, stopWithMe };

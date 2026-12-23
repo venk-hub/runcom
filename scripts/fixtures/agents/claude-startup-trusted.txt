@@ -1,0 +1,36 @@
+=== t+0.3
+user@mac w1 % claude --model sonnet --permission-mode default
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Sonnet 5.5 with medium effort · Claude plan
+ ▝▝   ▝▝   /private/tmp/rct-agents/w1
+
+
+──────────────────────────────────────────────────────────────────────────────────────
+❯ Try "refactor <filepath>"
+──────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+                         Advisor is deprecated and turns off on January 5 · /advisor
+=== t+0.7
+user@mac w1 % claude --model sonnet --permission-mode default
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Sonnet 5.5 with medium effort · Claude plan
+ ▝▝   ▝▝   /private/tmp/rct-agents/w1
+
+
+──────────────────────────────────────────────────────────────────────────────────────
+❯ Try "refactor <filepath>"
+──────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+                         Advisor is deprecated and turns off on January 5 · /advisor
+=== t+1.5
+user@mac w1 % claude --model sonnet --permission-mode default
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Sonnet 5.5 with medium effort · Claude plan
+ ▝▝   ▝▝   /private/tmp/rct-agents/w1
+
+
+──────────────────────────────────────────────────────────────────────────────────────
+❯ Try "refactor <filepath>"
+──────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts · ← for agents
+                         Advisor is deprecated and turns off on January 5 · /advisor

@@ -3,6 +3,8 @@
 // Plain Node, no Runcom connection: bin/gridterm.js calls run(); scripts/test-init.js tests it in temporary folders.
 //
 // Three kinds of thing are written, all small, none ever overwriting anything of the person's:
+//   0. RUNCOM.md, the project's shared notes (features/memory owns its format), made from the empty template if absent.
+//      The app's "Set up" card calls setUp() here: the same plan as `runcom init`, minimal form.
 //   1. a marked block in AGENTS.md and CLAUDE.md (and GEMINI.md with --gemini): the working agreement, short enough to
 //      be read in full. A block is added at the end of an existing file, or makes a new file; nothing else in the file
 //      is touched. Its start line records how many separator characters were added before it, so --remove can give
@@ -13,6 +15,7 @@
 //   3. with --structure --gitignore (or "yes" at the question asked in a terminal): a marked block in .gitignore.
 'use strict';
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -26,8 +29,15 @@ const AGREEMENT = [
   ['Briefs', `Every brief is written out in full (a worker cannot see your chat): goal, files to read, the one folder it may write to, what is off limits, and it ends with the report line, exactly as written (\`runcom start\` adds it if the task lacks it; \`runcom send\` fills in the three {values}):  ${REPORT_LINE}`],
   ['Results', 'Results come back by message (`runcom inbox`), not by reading screens. A message is a claim: check it before you build on it.'],
   ['Review', 'A worker that did not write the code reviews it: it reads the diff and runs the tests, and does not edit it.'],
+  ['Shared facts', 'When you learn something the other agents need (a decision, where something lives, a trap), run `runcom remember "<one sentence>"`.'],
   ['Running state', 'Write the state down so a restarted driver can pick up: `runcom journal` says where every pane and agent was; the board file says what is open, who owns it and what is done.'],
 ];
+// The shared notes. The format and the line are features/memory's (qa/setup-contract.md); a test compares them.
+const NOTES_FILE = 'RUNCOM.md';
+const LINE = 'Read RUNCOM.md in this folder first: the project\'s shared notes';
+const NOTES_TEMPLATE = ['Shared notes for the agents working in this project. Runcom shows this file to every agent it starts here.',
+  'Edit it freely. Agents add a fact the others need with: runcom remember "one sentence"', '',
+  '## Decided', '', '## Useful now', '', '## Still open', ''].join('\n');
 const BOARD_HOME = '.runcom/board.md';
 // The project folder `init --structure` makes is named after the product (DIR). The rename tool changes DIR's literal with the
 // product; LEGACY_DIR is the name older versions used, kept so a project that has one is recognised and its folder moved.
@@ -43,10 +53,11 @@ function agreementLines(structure, { indent = '', wrap = false } = {}) {
 }
 
 // The block written into AGENTS.md, CLAUDE.md and GEMINI.md.
-function projectNote(structure) {
+function projectNote(structure, line = false) {
   return [
     '## Runcom: how agents work together here',
     '',
+    ...(line ? [LINE, ''] : []),
     'This project is worked on in Runcom, a terminal with several panes that agents can use together. If the `runcom` command',
     'is available (try `runcom list`), run `runcom brief` before you start. The working agreement for this project:',
     '',
@@ -161,6 +172,159 @@ const SCAFFOLD = (project) => [
 const MANIFEST = '.runcom/.init-manifest.json';
 
 // ---------------------------------------------------------------------------------------------------------------
+// Setting a folder up: one plan, used by the card's preview, its click and `runcom init`, so they cannot differ.
+const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const isHome = (root) => { const r = real(root); return r === real(os.homedir()) || r === path.parse(r).root; };
+// null only when there is no such file: one that cannot be read must never look absent (it would be overwritten).
+function readText(file) {
+  let raw;
+  try { raw = fs.readFileSync(file); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  const text = raw.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(raw)) throw new Error(`${path.basename(file)} is not UTF-8 text`);
+  return text;
+}
+// Where a name really is. A link is followed only inside the folder (CLAUDE.md -> AGENTS.md is common).
+function target(root, name) {
+  const file = path.join(root, name);
+  let st;
+  try { st = fs.lstatSync(file); } catch (e) { if (e.code === 'ENOENT') return { file }; return { skip: `${name} cannot be read` }; }
+  if (st.isFile()) return { file: real(file) };
+  if (!st.isSymbolicLink()) return { skip: `${name} is not a file, so it is left alone` };
+  try {
+    const to = fs.realpathSync(file);
+    if (to.startsWith(real(root) + path.sep) && fs.statSync(to).isFile()) return { file: to };
+  } catch { /* dangling */ }
+  return { skip: `${name} is a link to somewhere outside this folder (or to nothing), so it is left alone` };
+}
+const blockOf = (text) => {
+  const m = text === null ? null : HTML.startRe.exec(text);
+  const j = m ? text.indexOf(HTML.end, m.index) : -1;
+  return j > 0 ? text.slice(m.index, j + HTML.end.length) : '';
+};
+// The Runcom section itself: a block that holds only the notes line (features/memory's offer) is not one.
+const hasSection = (text) => /^## (Runcom|GridTerm)\b/m.test(blockOf(text));
+
+// -> [{ name, file, action: 'create'|'append'|'update'|'keep'|'skip', had, next, note }], and .line: agents are told to
+// read RUNCOM.md. They are only when it is new or still the empty template: notes that came with the folder are someone
+// else's text until the person has looked (features/memory asks).
+function plan(root, { names = ['AGENTS.md', 'CLAUDE.md'], structure = fs.existsSync(path.join(root, BOARD_HOME)), trusted = false } = {}) {
+  const out = [];
+  let line = false;
+  let notes = null;
+  if (!isHome(root)) {
+    const file = path.join(root, NOTES_FILE);
+    notes = { name: NOTES_FILE, file, action: 'skip', had: null, next: null, note: `${NOTES_FILE} is a link or cannot be read, so it is left alone` };
+    try {
+      let st = null;
+      try { st = fs.lstatSync(file); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+      if (!st) { line = true; Object.assign(notes, { action: 'create', next: NOTES_TEMPLATE, note: '' }); }
+      else if (st.isFile()) {
+        const had = readText(file);
+        line = trusted || had.replace(/\r/g, '') === NOTES_TEMPLATE;
+        Object.assign(notes, { action: 'keep', had, note: line ? '' : `your ${NOTES_FILE} is left as it is; agents are not told to read it until you have looked at it and accepted it in Notes` });
+      }
+    } catch { /* stays a skip */ }
+  }
+  const seen = new Map();
+  for (const name of names) {
+    const t = target(root, name);
+    if (t.skip) { out.push({ name, action: 'skip', note: t.skip }); continue; }
+    if (seen.has(t.file)) { out.push({ name, action: 'skip', note: `${name} is the same file as ${seen.get(t.file)}` }); continue; }
+    seen.set(t.file, name);
+    let had;
+    try { had = readText(t.file); } catch (e) { out.push({ name, action: 'skip', note: `${name} was left alone: ${e.message}` }); continue; }
+    const r = withBlock(had, projectNote(structure, line || blockOf(had).includes(LINE)).trim(), HTML);
+    const action = { created: 'create', added: 'append', updated: 'update', same: 'keep' }[r.what];
+    out.push({ name, file: t.file, action, had, next: r.text, note: '' });
+  }
+  if (notes) out.push(notes);
+  out.line = line;
+  return out;
+}
+const changes = (entries) => entries.filter((e) => e.action === 'create' || e.action === 'append' || e.action === 'update');
+// Everything is checked before the first write, so a folder is never left half set up.
+function checkWritable(root, entries) {
+  for (const e of changes(entries)) {
+    try { fs.accessSync(e.action === 'create' ? root : e.file, fs.constants.W_OK); }
+    catch { throw new Error(e.action === 'create' ? 'Runcom can\'t write in this folder, so nothing was changed.' : `${e.name} cannot be written (it is read-only), so nothing was changed.`); }
+  }
+}
+function write(root, entries) {
+  checkWritable(root, entries);
+  const done = [];
+  try {
+    for (const e of changes(entries)) {
+      fs.writeFileSync(e.file, e.next, e.action === 'create' ? { flag: 'wx' } : {});
+      done.push(e);
+    }
+  } catch (err) {
+    for (const e of done) { try { if (e.had === null) fs.unlinkSync(e.file); else fs.writeFileSync(e.file, e.had); } catch { /* reported below */ } }
+    throw new Error(`Could not set up this folder: ${err.message}`);
+  }
+}
+
+// Has the person looked at this folder's notes and accepted them? (features/memory records it in Runcom's own folder.)
+function trustedIn(userData, root) {
+  try { return !!JSON.parse(fs.readFileSync(path.join(userData, 'features', 'memory.json'), 'utf8')).data.trusted[real(root)]; } catch { return false; }
+}
+
+// -> { setUp, offerable, writable, reason }
+function status(root) {
+  const no = { setUp: false, offerable: false, writable: false, reason: '' };
+  try {
+    if (!root || !path.isAbsolute(root) || !fs.statSync(root).isDirectory()) return no;
+  } catch { return no; }
+  const setUp = ['AGENTS.md', 'CLAUDE.md'].some((n) => { try { const t = target(root, n); return !t.skip && hasSection(readText(t.file)); } catch { return false; } });
+  if (setUp) return { setUp, offerable: false, writable: true, reason: '' };
+  if (isHome(root)) return { ...no, reason: 'Open a project folder to set it up: this is your home folder.' };
+  try {
+    const entries = plan(root);
+    checkWritable(root, entries);
+    if (!entries.some((e) => e.name !== NOTES_FILE && e.action !== 'skip')) return { ...no, offerable: true, reason: entries.map((e) => e.note).filter(Boolean).join('. ') };
+    return { setUp, offerable: true, writable: true, reason: '' };
+  } catch (e) { return { ...no, offerable: true, reason: e.message }; }
+}
+// What the click would do, with the exact text it would add. Writes nothing.
+function preview(root, opts) {
+  const entries = plan(root, opts);
+  return entries.map((e) => ({ unread: e.name === NOTES_FILE && e.action === 'keep' && !entries.line, name: e.name, action: e.action, note: e.note, text: e.action === 'create' ? e.next : e.action === 'append' ? e.next.slice(e.had.length) : e.action === 'update' ? blockOf(e.next) : '' }));
+}
+// What `runcom init` does, minimal form. -> { ok, error?, messages, line, record }; record is what undo() needs.
+function setUp(root, opts) {
+  try {
+    const s = status(root);
+    if (s.setUp) return { ok: true, already: true, messages: [], line: false, record: { files: [] } };
+    if (!s.writable) return { ok: false, error: s.reason || 'This folder cannot be set up.' };
+    const entries = plan(root, opts);
+    write(root, entries);
+    return { ok: true, line: entries.line, messages: entries.map((e) => e.note).filter(Boolean), record: { files: changes(entries).map((e) => ({ name: e.name, had: e.had, wrote: e.next })) } };
+  } catch (e) { return { ok: false, error: e.message }; }
+}
+// Takes out exactly what setUp added. Anything edited since is kept, and said.
+function undo(root, record) {
+  const messages = [];
+  let ok = true;
+  let kept = false; // something written since is still there
+  for (const f of (record && record.files) || []) {
+    try {
+      const t = target(root, f.name);
+      if (t.skip) { ok = false; messages.push(t.skip); continue; }
+      const cur = readText(t.file);
+      if (cur === null) { kept = true; continue; } // the person removed it
+      if (cur === f.wrote) { if (f.had === null) fs.unlinkSync(t.file); else fs.writeFileSync(t.file, f.had); continue; }
+      const added = blockOf(f.wrote);
+      if (f.name === NOTES_FILE || !added || !cur.includes(added)) { ok = false; messages.push(`${f.name} was kept, because it has been edited since`); continue; }
+      kept = true;
+      const before = blockOf(f.had);
+      if (before) { fs.writeFileSync(t.file, cur.replace(added, () => before)); continue; }
+      const r = withoutBlock(cur, HTML);
+      if (r.text === '' && f.had === null) fs.unlinkSync(t.file); else fs.writeFileSync(t.file, r.text);
+    } catch (e) { ok = false; messages.push(`${f.name} was not changed: ${e.message}`); }
+  }
+  return { ok, kept: kept || !ok, messages };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // run(): the whole of `runcom init` for a folder. io.say(text), io.ask(question) -> Promise<boolean> (only when a
 // person can be asked; absent: the answer is no). Returns nothing; throws on a real error.
 async function run({ cwd, flags, io }) {
@@ -177,6 +341,11 @@ async function run({ cwd, flags, io }) {
       const r = withoutBlock(had, HTML);
       if (!r) { if (name !== 'GEMINI.md') say(`${name}: no Runcom section`); continue; }
       if (r.text === '' && !r.existed) { fs.unlinkSync(abs(name)); say(`${name}: Runcom section removed (the file was only that, so it was deleted)`); } else { fs.writeFileSync(abs(name), r.text); say(`${name}: Runcom section removed`); }
+    }
+    const notes = read(NOTES_FILE);
+    if (notes !== null) {
+      if (notes.replace(/\r/g, '') === NOTES_TEMPLATE && fs.lstatSync(abs(NOTES_FILE)).isFile()) { fs.unlinkSync(abs(NOTES_FILE)); say(`${NOTES_FILE}: removed (nothing had been written in it)`); }
+      else say(`${NOTES_FILE}: kept, because it holds notes`);
     }
     const gi = read('.gitignore');
     const g = gi === null ? null : withoutBlock(gi, HASH);
@@ -226,14 +395,13 @@ async function run({ cwd, flags, io }) {
     }
   }
   const structure = !!flags.structure || fs.existsSync(abs(BOARD_HOME));
-  const body = projectNote(structure).trim();
-  for (const name of names) {
-    const had = read(name);
-    const r = withBlock(had, body, HTML);
-    if (r.what === 'same') { say(`${name}: already up to date`); continue; }
-    fs.writeFileSync(abs(name), r.text);
-    say(`${name}: ${r.what === 'created' ? 'created' : r.what === 'updated' ? 'Runcom section updated' : 'Runcom section added'}`);
+  const entries = plan(cwd, { names, structure, trusted: !!io.trusted });
+  write(cwd, entries);
+  for (const e of entries) {
+    if (e.action === 'skip' || (e.name === NOTES_FILE && e.note)) say(e.note);
+    else say(`${e.name}: ${e.action === 'create' ? 'created' : e.action === 'update' ? 'Runcom section updated' : e.action === 'append' ? 'Runcom section added' : e.name === NOTES_FILE ? 'already here' : 'already up to date'}`);
   }
+  if (entries.line) say(`Set up. Agents started here now read ${NOTES_FILE}`);
 
   if (flags.structure) {
     const project = path.basename(cwd);
@@ -267,4 +435,4 @@ async function run({ cwd, flags, io }) {
   say(`\nAgents started in ${io.home(cwd)} will now know the working agreement and about runcom.\nTo brief one that is already running: runcom init <pane>${structure ? '' : '\nTo also create a small .runcom/ folder (board, briefs, reports): runcom init --structure'}`);
 }
 
-module.exports = { DIR, LEGACY_DIR, run, AGREEMENT, REPORT_LINE, projectNote, briefSection, DRIVER_PROMPT, withBlock, withoutBlock, HTML, HASH, SCAFFOLD };
+module.exports = { trustedIn, LINE, NOTES_FILE, NOTES_TEMPLATE, status, preview, setUp, undo, DIR, LEGACY_DIR, run, AGREEMENT, REPORT_LINE, projectNote, briefSection, DRIVER_PROMPT, withBlock, withoutBlock, HTML, HASH, SCAFFOLD };

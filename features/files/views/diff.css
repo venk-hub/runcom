@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The "diff" view. Scope every rule under .files-view-diff. Colours: the appearance variables only. */
+/* Added is --neon and removed is --red; the + and − signs say the same without colour. */
+.files-view-diff { display: flex; flex-direction: column; overflow: hidden; }
+.files-view-diff .files-diff-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.files-view-diff .files-diff-host > .monaco-editor { flex: 1; min-height: 0; }
+.files-view-diff .files-diff-two { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.files-view-diff .files-diff-two > .monaco-diff-editor { flex: 1; min-height: 0; }
+.files-view-diff .files-diff-cut { padding: 4px 8px; border-top: 1px dashed var(--amber); color: var(--amber); font-size: 11px; text-align: center; }
+.files-view-diff .files-diff-cut[hidden] { display: none; }
+.files-view-diff .monaco-editor, .files-view-diff .monaco-diff-editor {
+  --vscode-diffEditor-insertedLineBackground: color-mix(in srgb, var(--neon) 13%, transparent);
+  --vscode-diffEditor-insertedTextBackground: color-mix(in srgb, var(--neon) 24%, transparent);
+  --vscode-diffEditorGutter-insertedLineBackground: color-mix(in srgb, var(--neon) 20%, transparent);
+  --vscode-diffEditor-removedLineBackground: color-mix(in srgb, var(--red) 16%, transparent);
+  --vscode-diffEditor-removedTextBackground: color-mix(in srgb, var(--red) 28%, transparent);
+  --vscode-diffEditorGutter-removedLineBackground: color-mix(in srgb, var(--red) 24%, transparent);
+}
+.files-view-diff .files-diff-add { background: color-mix(in srgb, var(--neon) 18%, transparent); }
+.files-view-diff .files-diff-del { background: color-mix(in srgb, var(--red) 16%, transparent); }
+.files-view-diff .files-diff-sign { color: var(--fg); text-align: center; }
+.files-view-diff .files-diff-sign-add::before { content: '+'; }
+.files-view-diff .files-diff-sign-del::before { content: '−'; }
+.files-view-diff .files-diff-about { padding: 2px 8px; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 11px; }
+.files-view-diff .files-diff-about[hidden] { display: none; }

@@ -1,0 +1,1 @@
+{"sentence": "get the churn demo tested", "jobs": [{"n": 1, "role": "Tester only", "agent": "codex", "folder": "tests/", "result": "Just the tests", "after": []}]}

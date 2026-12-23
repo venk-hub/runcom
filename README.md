@@ -6,7 +6,7 @@
 
 <p align="center">
   A Mac terminal where one coding agent runs the others,<br/>
-  and every pane tells you when it needs you.
+  and panes tell you when they need you.
 </p>
 
 <p align="center">
@@ -17,11 +17,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/venk-hub/runcom/releases/latest/download/Runcom-1.3.1-arm64.dmg"><img alt="Download Runcom for macOS (Apple silicon, .dmg)" src="https://img.shields.io/badge/Download%20for%20macOS-Runcom%201.3.1%20.dmg-ff8a1f?style=for-the-badge&logo=apple&logoColor=white" height="44"></a>
+  <a href="https://github.com/venk-hub/runcom/releases/latest/download/Runcom-1.4.0-arm64.dmg"><img alt="Download Runcom for macOS (Apple silicon, .dmg)" src="https://img.shields.io/badge/Download%20for%20macOS-Runcom%201.4.0%20.dmg-ff8a1f?style=for-the-badge&logo=apple&logoColor=white" height="44"></a>
 </p>
 
 <p align="center">
-  <sub>Apple silicon · signed and notarized · <a href="https://github.com/venk-hub/runcom/releases/latest">all downloads and checksum</a></sub>
+  <sub>Apple silicon · signed and notarized · <a href="https://github.com/venk-hub/runcom/releases/latest">all downloads and checksum</a></sub><br/>
+  <sub>Previous version: 1.3.1 · <a href="https://github.com/venk-hub/runcom/releases/download/v1.3.1/Runcom-1.3.1-arm64.dmg">Runcom-1.3.1-arm64.dmg</a></sub>
 </p>
 
 <p align="center">
@@ -51,11 +52,30 @@ to the next one that does.
 
 > **Good to know.** Runcom is new and maintained by one person. AI agents you run can act as you: read [LEGAL.md](LEGAL.md) and [PRIVACY.md](PRIVACY.md) before you let one drive your terminals. Runcom was first published as GridTerm (versions 1.0 to 1.2) and is not affiliated with gridterm.com or its owner; coming from GridTerm, see [Upgrading from GridTerm](#upgrading-from-gridterm).
 
+## What is new in 1.4
+
+- **Decide (⌘⇧J):** answer the questions waiting for you, one card at a time.
+- **Team from a sentence (⌘⇧↵):** a lead is asked to propose the jobs first; you choose and press Start.
+- **Shared notes (⌥⌘M):** `RUNCOM.md` holds what you and your agents want remembered.
+- **Set up for agents:** one card; **Show what will be added** lets you read it first.
+- **Teach it once:** turn a correction into a lesson in the files your agents read.
+- **Fewer questions, if you choose:** switch permission questions off for a project (off by default).
+- **File viewer:** read code, Markdown, images and git changes without leaving the window.
+- **Before and after:** see what changed in images and HTML pages.
+- **Park finished agents:** free their memory, keep the tile, continue later.
+- **Review and results:** agents hand in work for you to mark and send back.
+- **Dawn brief:** what happened while you were away, from the command palette.
+- **Team wall (⌘⇧O):** every tile in the project as a large card with its state.
+- **Status you can check:** "stopped early?", where each state came from, and whether a message was delivered.
+- **Fixed:** 1.3.1 held one terminal for every tile opened until you quit it.
+
+The full list, with known limits, is in the [changelog](CHANGELOG.md).
+
 ## Install
 
 **Requires a Mac with Apple silicon (M1 or newer).** The download is signed with a Developer ID and notarized by Apple.
 
-1. Download the Apple silicon DMG, `Runcom-<version>-arm64.dmg`, and the file `SHA256SUMS` from
+1. Download the Apple silicon DMG, `Runcom-1.4.0-arm64.dmg`, and the file `SHA256SUMS` from
    [Releases](https://github.com/venk-hub/runcom/releases/latest), into the same folder.
 2. Check the download. In Terminal, in that folder (for example `cd ~/Downloads`):
 
@@ -63,7 +83,7 @@ to the next one that does.
    shasum -a 256 -c SHA256SUMS
    ```
 
-   It must print `Runcom-<version>-arm64.dmg: OK`. If it says FAILED, or can't find the file (a browser may have
+   It must print `Runcom-1.4.0-arm64.dmg: OK`. If it says FAILED, or can't find the file (a browser may have
    renamed it, for example to `… (1).dmg`), don't open it.
 3. Open the DMG and drag **Runcom** into **Applications**.
 
@@ -89,7 +109,7 @@ Do not run both. They share one set of tabs and settings, so a second copy on th
 
 ## Quick start with agents
 
-1. Open Runcom and press **⌘P** to open your project folder (or pick **Open a project** on the welcome card
+1. Open Runcom and press **⌘P** to open your project folder (or pick **Pick a folder to work in** on the welcome card
    the first time).
 2. Run `runcom init` there, once per project. It adds a short working agreement to the project's `AGENTS.md`
    and `CLAUDE.md` (it never touches the rest of those files), so agents started there know they can use the
@@ -100,8 +120,9 @@ Do not run both. They share one set of tabs and settings, so a second copy on th
    `runcom init --structure` also creates a small `.runcom/` folder: `README.md` (the agreement), `board.md`
    (tasks: owner pane, folder, status), `briefs/` and `reports/`. Files that already exist are never overwritten, and
    `.runcom/` is added to `.gitignore` only if you say so (`--gitignore`, or "y" when it asks in a terminal).
-   `--gemini` also writes `GEMINI.md`, the file Gemini CLI reads. `runcom init --remove` takes out exactly what init
-   added (a scaffold file you have edited is kept).
+   `--gemini` also writes `GEMINI.md`, the file Gemini CLI reads. It also creates `RUNCOM.md`, the shared notes, if there is
+   none. `runcom init --remove` takes out what init added, and keeps `RUNCOM.md` or a scaffold file if anything has been
+   written in it.
 3. Start your agent in that pane, as you normally would.
 4. Ask it for something that benefits from several panes, in plain words: *"Use the other panes: run the tests
    in one, and have a second agent write the docs while you fix the bug."*
@@ -112,15 +133,15 @@ briefs it in place and makes it the driver of its tab, after Runcom asks you onc
 
 **You stay in charge of your panes.** An agent can freely drive the panes it opens itself (`runcom new`).
 Before it reads or controls any other pane, such as one you opened, Runcom asks you in a dialog (reading and
-controlling are asked separately). Your answer holds until Runcom quits. See [Security](#security-who-can-drive-your-panes).
+controlling are asked separately). Your answer holds until Runcom quits. You can switch these questions off yourself (below). See [Security](#security-who-can-drive-your-panes).
 
 ### First run and the guided demo
 
 The first time Runcom opens (no saved session), it shows one pane and a welcome card with three choices:
 
-- **Open a project (⌘P).** The first time, it asks where you keep your code (it lists whichever of `~/Projects`,
-  `~/code`, `~/dev`, `~/src`, `~/Developer` and `~/GitHub` exist, or lets you choose a folder), then opens ⌘P.
-- **Try it with agents (T).** A guided demo of about three minutes. Runcom first tells you what opens, where it
+- **Pick a folder to work in (↵).** The first time, it asks where you keep your code (it lists whichever of `~/Projects`,
+  `~/code`, `~/dev`, `~/src`, `~/Developer` and `~/GitHub` exist, or lets you choose a folder), then opens a terminal in the folder you pick.
+- **Show me around (3 minutes) (T).** A guided demo, with a practice run that needs no AI or account preselected. Runcom first tells you what opens, where it
   writes and what it costs. It then copies a tiny sample project to `~/Runcom Demo` and opens it as its own
   project with three panes: a driver and two workers, `tests` and `docs`. The driver fixes a failing test through
   one worker and writes a docs page through the other, which asks your permission first. Coach marks follow what
@@ -130,7 +151,7 @@ The first time Runcom opens (no saved session), it shows one pane and a welcome 
   socket by default, and the others are untested. When the driver first uses the
   workers, you see the real permission question (see [Security](#security-who-can-drive-your-panes)). At the end
   you can delete `~/Runcom Demo` (it goes to the Trash), keep the demo tab, or open your own project.
-- **Just a terminal (esc).** The card closes and a one-line tip shows ⌘D, ⌘P and ⌘⇧P.
+- **Just give me a terminal (esc).** The card closes and a one-line tip shows ⌘D, ⌘P and ⌘⇧P.
 
 The card shows once. **Help › Welcome to Runcom** brings it back, and the demo is also in the command palette
 (⌘⇧P, type "demo").
@@ -146,9 +167,10 @@ message. In Codex's read-only sandbox profile even leaving a message file is blo
 of Runcom: start-up questions, long briefs, approval questions, reports through the sandbox, and the
 `codex exec` route. It has not been run for long
 tasks, with an exhausted usage limit, or with Claude Code as the worker. The guided demo has been
-run end to end with the scripted stand-in; with a real Claude Code or Codex account it has not been run end to end
-yet. Resuming agents after a restart has been tested with stand-in agents; with a real Claude Code session Runcom has
-so far fallen back to the "latest conversation in this folder" guess, and resuming Codex is untested. The
+run end to end with the scripted stand-in and, in a hidden test copy, with Claude Code; not with Codex. Resuming
+agents after a restart has been tested with stand-in agents, and resuming Codex is untested. Most of what is new in
+1.4 was tested in hidden test copies with scripted stand-in agents and synthetic key presses, not with real Claude
+Code or Codex and not by hand. The
 permission dialogs, dragging with the mouse and the native menus have had little testing by hand.
 The protocol and the `runcom` command are not specific to any vendor, but other agents have not been
 tested with Runcom yet.
@@ -177,7 +199,7 @@ If you use one, [an issue](https://github.com/venk-hub/runcom/issues) saying wha
   [Program Status Protocol](https://control-codes.page/proposals/osc-7501/) (OSC 7501). Anything that rings
   the terminal bell or sends a notification escape (OSC 9 / OSC 777) gets a `● wants you` badge. No setup.
 - **Counts you can't miss.** If you aren't looking at that pane you get a macOS notification. Each tab shows
-  how many of its panes need you, the toolbar shows `● N need you ⌘J` for the whole window, and `● N elsewhere`
+  how many of its panes need you, the toolbar shows `● N waiting ⌘J` for the whole window, and `● N waiting elsewhere`
   next to the project name counts panes in other projects. **⌘J** takes you to the next pane waiting on you, in
   any tab or project.
 - **A status line for the tab you're in:** how many panes need you, failed, are working or are done, most urgent
@@ -260,14 +282,52 @@ between tabs of the same window.
   folder and branch, which agent runs there and its own conversation, what it was last asked, what it last
   reported, who drives it and who it drives, and the messages waiting for it. If Runcom closes, crashes or the
   Mac restarts, the panes come back with the numbers they had and a bar offers **Resume all**: it shows where
-  each agent was, then types each agent's own resume command at its prompt. You press ↵. Where Runcom could
+  each agent was. **Resume all** then runs each agent's own resume command where Runcom knows exactly which
+  conversation it was; anything it had to guess is typed but not run, and the pane says **Check this command, then press Return**. Where Runcom could
   match the agent's conversation, that is `claude --resume <id>` or `codex resume <id>`; where it could not, it
-  types the agent's "continue the latest conversation in this folder" command and marks it as a guess. A driver agent that was restarted runs `runcom journal` to see where everything
-  was and `runcom resume 3 4` to bring the workers back. The journal holds no terminal output and no
-  conversation text; it lives in your user-data folder, readable only by you.
+  types the agent's "continue the latest conversation in this folder" command and marks it as a guess. If several agents of one kind share the folder, it types the plain command instead (a new conversation) and says the conversation could not be matched. A driver agent that was restarted runs `runcom journal` to see where everything
+  was and `runcom resume 3 4` to bring the workers back. The journal holds no terminal output and none of the
+  agent's conversation files; it does keep short pieces of what was said through Runcom. It lives in your user-data folder, readable only by you.
 - **Open Project (⌘P).** Type a few letters of a project or workstream folder, or of a saved tab or project,
   and go there.
-- **Asks before closing work.** Closing a pane, a tab or the window asks first if something is still running.
+- **Shared notes (⌥⌘M).** Short facts about a project, added with `runcom remember "<sentence>"` or in the drawer.
+  They live in `<project>/RUNCOM.md`, an ordinary file that git will pick up unless you ignore it. Agents that Runcom
+  starts with a task are told to read it first; a `RUNCOM.md` that came with a folder is shown to you before that.
+- **Asks before closing work.** Closing a pane, a tab or the window asks first if something is still running in front.
+  Background jobs started with `nohup` or `disown` are ended with the tile, without a question.
+
+### Decide, teams and review
+
+- **Decide (⌘⇧J).** The questions waiting for you, one card at a time. Nothing is sent until you press a key or click.
+- **Saved answers (⌥⌘R).** After the same answer three times to the same simple, read-only Codex command, Runcom
+  offers to save it and then shows it to you as "your usual". It never answers for you.
+- **Next up (⌘Y).** What is waiting on you, at the top of the Overview.
+- **Say what you want done (⌘⇧↵).** A lead agent proposes a team; you pick the jobs and press Start. **⌘⇧L** chooses
+  the lead.
+- **Saved teams (⌘⇧Y).** A team's roles and instructions, ready to send to a lead again.
+- **Brief (⌘⇧P, "brief").** What is waiting, what failed or stopped early, what finished and which files changed since
+  you were last away for more than an hour (if you have not been, at most the last 24 hours). Offered in one line after more than an hour away.
+- **Team wall (⌘⇧O).** One large card per tile with its state in words and shape; Return goes to the tile.
+- **Find or send (⌘⇧K).** Jump to a tile, or message it with `@name`.
+- **Park (⌘⇧P, "park").** Ends a finished Claude Code process to free its memory and keeps the tile; Return
+  continues the same conversation. Also on the tile's right-click menu, and `runcom park` / `runcom wake`.
+- **Clips (⌥⌘Y).** Reports and text kept until you quit, typed into a tile without pressing Return for you.
+- **Review finished work (⌥⌘V).** Mark what agents handed in with `runcom submit`, then send your decisions to the lead.
+- **Results from helpers (⌥⌘U).** Pages and notes from the project's `.runcom/shelf/` folder.
+- **"Stopped early?"** marks an agent that was asked to report and stopped without doing so. It is a judgement: read
+  the tile.
+
+### Files and changes
+
+- **File viewer.** Click a file in the explorer, or **Open file…** in the command palette. Read-only: code, Markdown,
+  images, and changes against the last git commit.
+- **Before and after.** The earlier and present version of images and HTML pages, side by side. Open it from the
+  command palette or the button on a tile.
+- **Set up for agents.** Offered when you open a folder as a project or an agent is first seen in it. It adds a short
+  section to `CLAUDE.md` and `AGENTS.md` and creates `RUNCOM.md`; **Show what will be added** gives you the exact text
+  first.
+- **Make this a lesson** (command palette, ⌘⇧P). Writes a one-line lesson into `CLAUDE.md`, `AGENTS.md` and `RUNCOM.md`, only when you
+  press **Add lesson**. Agents already running have not read it.
 
 ### A real terminal
 
@@ -294,8 +354,9 @@ get Void too; switch to Classic in **View › Appearance** if you want the 1.1 l
 (Pro Coder, GitHub Dark, Dracula, Solarized Dark, Nord, and Terminal.app's Basic, Pro and Homebrew; **⌘⇧T** cycles
 them). The other five set their own terminal colours.
 
-**The five new appearances, including the default, use a minimal toolbar.** At rest it shows only the project name,
-the tabs, **+** and the `● N need you ⌘J` counter. So in Void there is no Overview button: the Overview is **⌘I**, and the
+**The five new appearances, including the default, use a minimal toolbar.** At rest it shows the project name,
+the tabs, **+**, the `● N waiting ⌘J` counter, a **Notes** button for the project, and a button for a feature that has
+something for you (such as Decide or Clips). So in Void there is no Overview button: the Overview is **⌘I**, and the
 command palette is **⌘⇧P**. Nothing is gone, it is just not on the toolbar:
 
 | Hidden from the toolbar | Still there |
@@ -358,10 +419,9 @@ runcom start cx codex --exec --task task.txt   # or no screen at all: codex exec
   Runcom's. Without it `start` stops, says what Codex asks and which key answers it.
 - Started this way, Codex does not stop to ask before it goes beyond its folder: what needs more fails and Codex says
   so. `--ask` lets it ask, and `wait` then shows you the question.
-- With Codex (and stand-in programs), `send` refuses to type a brief into an agent that is asking a question (it would
-  be taken as the answer, and its Enter would pick the default), and refuses a brief that starts with `!` or `/`.
-  `--answer` and `--raw` say you mean it. With Claude Code 2.1.353 (which runs as claude.exe) these safeguards are not active yet in this version: check the tile before sending, and send long briefs from a file.
-  (Verified with Codex and stand-in programs.)
+- `send` refuses to type a brief into an agent that is asking a question (it would be taken as the answer, and its
+  Enter would pick the default), and refuses a brief that starts with `!` (Codex and Claude Code run that line as a
+  shell command). `--answer` and `--raw` say you mean it.
 - Codex runs its commands in a sandbox that cannot use Runcom's socket: it can be a worker, not a driver.
 
 Tabs and projects from a script (moving or merging a pane you didn't create needs the same approval as driving
@@ -466,8 +526,8 @@ and run commands. Since 1.2 that power is fenced:
   saved session file can be opened only by your user account.
 - **Links open in your browser.** ⌘-click opens a link in your default browser, never inside Runcom.
 
-**What you see.** The question is a sheet on the window of the pane that is asking, with two buttons that say
-what they do, for example **Let it** and **Not now**. **Not now** is the default, so pressing ↵ or esc refuses. If that
+**What you see.** The question is a sheet on the window of the pane that is asking, with buttons that say
+what they do, for example **Let it** and **Not now**. **Not now** is the default, so pressing ↵ or esc refuses. When the tiles concerned are all in one project, a third button, **Don't ask again in this project**, switches the questions off there. If that
 window isn't in front, the Dock icon bounces. The sheet names tiles as the window does: `#3 “tests”` for a pane with a name, `Tile #3` without one,
 and "Claude #3" only for a pane whose program really is `claude`; it also says what each one is running and in which
 folder (`#3 “tests” (zsh in ~/proj)`), so you can tell which tile is the one running `ssh`. There are three kinds of question:
@@ -488,9 +548,19 @@ The same questions cover moving, merging, closing and renaming panes an agent di
 pane's tab. An agent that wants to replace a saved tab or project it didn't save itself is asked about too
 (*"Let pane #A (…) replace the saved tab "X"?"*), because the old setup can't be got back.
 
+**Switching the questions off.** If you do not want to be asked, you can say so: **View > Agents May Use Any Tile in
+This Project Without Asking**, the third button on the question ("Don't ask again in this project"), or **View > Never
+Ask Before Agents Use Tiles** for every project. Then any program in a tile of that project (or any tile) can read and
+type into the other tiles there, including an agent that text on screen has tricked. Tiles of other projects are still
+asked about when you switch off the questions for one project only. A mark in the toolbar shows that it is on, and one
+click switches it off. The per-project switch belongs to that open
+project: it stays through a rename and a restart of Runcom, and ends when you close the project (opening the folder
+again asks again, and so does another project with the same name). It is off unless you switch it
+on; no `runcom` command can switch it on, and `runcom consent status` shows it.
+
 **What every pane can see without asking.** `runcom list`, `tabs`, `projects` and `wait` show any program in a
 Runcom pane every pane's program name, folder, reported status and the last instruction it was given. Reading a
-pane's *screen* needs your approval; this summary does not. And a pane's status (its badge, the answer of
+pane's *screen* needs your approval (unless you switched the questions off); this summary does not. And a pane's status (its badge, the answer of
 `runcom wait`, the notifications) comes from text printed in that pane, by its program or by anything it
 displays: Runcom does not verify it.
 
@@ -536,6 +606,17 @@ for what counts as a vulnerability.
 | Clear pane | ⌘K |
 | Next colour theme (Classic only) | ⌘⇧T |
 | Bigger / smaller text | ⌘= / ⌘- |
+| Answer waiting questions (Decide) | ⌘⇧J |
+| Find or send | ⌘⇧K |
+| Team wall | ⌘⇧O |
+| Next up | ⌘Y |
+| Say what you want done / choose the lead | ⌘⇧↵ / ⌘⇧L |
+| Saved teams | ⌘⇧Y |
+| Saved answers | ⌥⌘R |
+| Shared notes | ⌥⌘M |
+| Review finished work | ⌥⌘V |
+| Results from helpers | ⌥⌘U |
+| Clips | ⌥⌘Y |
 
 In the file explorer: **⌘C / ⌘X / ⌘V** copy, cut and paste files (also with Finder), **⌘⌫** moves to the
 Trash, **F2** renames, **⇧⌘N** makes a folder, and holding **⌥** while dropping copies instead of moving.
@@ -549,7 +630,7 @@ command line tools (`xcode-select --install`).
 git clone https://github.com/venk-hub/runcom.git
 cd runcom
 npm ci                  # exact versions from package-lock.json; also rebuilds node-pty for Electron
-npm test                # control-server, init, agent-table, legal, permission-wording and welcome-card tests (the last three open hidden windows, about 4 minutes)
+npm test                # core tests, then the feature module tests; many open hidden windows, so it takes several minutes
 npm run test:contract   # contract tests for the runcom command
 npm start               # run in development
 npm run selftest        # opens 4 shells and checks each one runs a command; exits 1 if any fails

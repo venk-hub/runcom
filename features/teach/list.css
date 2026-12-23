@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Module "teach": the list of lessons. Only the appearances' own variables. */
+/* the same type as the card */
+#ft-teach-list .ft-body { font-size: 13px; line-height: 1.45; }
+.teachl-title { font-size: 14px; }
+.teachl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.teachl-title { margin: 0; color: var(--strong); }
+.teachl-folder, .teachl-meta, .teachl-said, .teachl-how, .teachl-wait { color: var(--dim); }
+.teachl-folder, .teachl-text, .teachl-meta, .teachl-said, .teachl-notice, .teachl-problem { overflow-wrap: anywhere; }
+.teachl-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.teachl-lesson { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; background: var(--bg0); }
+.teachl-lesson p { margin: 0 0 4px; }
+.teachl-text { color: var(--strong); white-space: pre-wrap; }
+.teachl-again { color: var(--amber); }
+.teachl-notice { color: var(--cyan); }
+.teachl-problem { color: var(--amber); }
+.teachl-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.teachl-btn { font: inherit; color: var(--fg); background: var(--bg2); border: 1px solid var(--line2); border-radius: 5px; padding: 4px 14px; cursor: pointer; }
+.teachl-btn:hover, .teachl-btn:focus-visible { border-color: var(--neon); color: var(--strong); }

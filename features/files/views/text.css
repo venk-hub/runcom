@@ -1,0 +1,10 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The "text" view. Scope every rule under .files-view-text. Colours: the appearance variables only. */
+/* Monaco scrolls by itself: one scroller only. */
+.files-view.files-view-text { overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.files-view-text .files-text-host { flex: 1; min-width: 0; min-height: 0; }
+/* The go-to-line box sits in the shell's toolbar, which only this view fills while it is shown. */
+.files-panel .files-tools .files-text-line { width: 13ch; background: var(--bg2); color: var(--fg); border: 1px solid var(--cyan); border-radius: 4px; padding: 2px 6px; font: inherit; font-size: 12px; }
+.files-panel .files-tools .files-text-line[hidden] { display: none; }
+.files-view-text .files-text-note { padding: 3px 8px; font-size: 11px; color: var(--amber); border-bottom: 1px solid var(--line); }
+.files-view-text .files-text-note[hidden] { display: none; }

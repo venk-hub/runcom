@@ -5,11 +5,12 @@
 // and checks the journal file, the restore view in the page (DOM), the typed resume commands and the command line.
 // A reboot takes the same path as kill -9: everything in memory is gone and only the files in the user-data folder are left.
 // Needs Electron (node_modules/electron, as `npm start` uses) and the lsof/ps that the app itself needs. No windows are shown.
+require('./temp-clean');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
-const electron = require('electron');
+const electron = require('./hidden-electron');
 
 const APP = path.join(__dirname, '..');
 const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'gt-journal-'));
@@ -178,7 +179,7 @@ function strayStandIns() { // stand-ins whose shell died with the app: end them 
     check('nothing was typed or started by the restore itself', (await Promise.all(Object.values(ids2).map((id) => paneText(app, id)))).every((t) => !/claude|codex/.test(t.replace(/claude|codex/g, (m, o, s) => (/resume|continue/.test(s) ? '' : m)).split('\n').filter((l) => /^\S*[%$#>] ?(claude|codex)/.test(l)).join('\n'))));
     await page(app, `document.querySelector('#restore-bar .rb-resume').click()`);
     const sheet = await page(app, `document.getElementById('resume-sheet') ? [...document.querySelectorAll('#resume-sheet .rs-row')].map((r) => r.textContent) : null`);
-    check('the list shows where each agent was before anything is typed', sheet && sheet.length === 3 && sheet.every((t) => /state: working/.test(t) && /asked:/.test(t) && /will type:/.test(t)) && sheet.some((t) => t.includes(TITLES.docs) && t.includes(`codex resume ${ID.X}`)) && sheet.some((t) => /a GUESS|matched|command line/.test(t)), sheet);
+    check('the list shows where each agent was before anything is typed', sheet && sheet.length === 3 && sheet.every((t) => /state: working/.test(t) && /asked:/.test(t) && /will (run|type, not run):/.test(t)) && sheet.some((t) => t.includes(TITLES.docs) && t.includes(`codex resume ${ID.X}`)) && sheet.some((t) => /a GUESS|matched|command line/.test(t)), sheet);
     check('the list says how sure each conversation is', sheet.some((t) => /command line the agent was started/.test(t)) && sheet.some((t) => /matched by the session file/.test(t)));
     check('the list shows the last report each agent sent or got', sheet.every((t) => /last report: /.test(t)) && sheet.some((t) => /last report: (heard from|told) #1/.test(t)), sheet.map((t) => t.match(/last report:[^·]*/)));
     const shot = async (name) => { // optional pictures of the restore view (TJ_SHOT=/folder), taken from the hidden window
@@ -242,9 +243,10 @@ function strayStandIns() { // stand-ins whose shell died with the app: end them 
     await page(app, `document.querySelector('#restore-bar .rb-resume').click()`);
     check('the list now holds the two that are left', (await page(app, `document.querySelectorAll('#resume-sheet .rs-row').length`)) === 2);
     await page(app, `document.getElementById('rs-all').click()`);
-    await sleep(500);
+    // both conversations are exact (command line, session file): the confirmation runs them
+    await until('"Resume all" to run claude --resume <id> and codex resume <id>', () => fs.existsSync(`${D.t}/started-${ids.web}`) && fs.existsSync(`${D.t}/started-${ids.docs}`), 15000);
     const webText = await paneText(app, ids.web); const docsText = await paneText(app, ids.docs);
-    check('"Resume all" typed claude --resume <id> and codex resume <id>, without Enter', webText.includes(`claude --resume ${ID.B}`) && docsText.includes(`codex resume ${ID.X}`) && !fs.existsSync(`${D.t}/started-${ids.web}`) && !fs.existsSync(`${D.t}/started-${ids.docs}`), [webText.slice(-200), docsText.slice(-200)]);
+    check('"Resume all" ran claude --resume <id> and codex resume <id>', webText.includes(`claude --resume ${ID.B}`) && docsText.includes(`codex resume ${ID.X}`), [webText.slice(-200), docsText.slice(-200)]);
     check('the restore bar is gone once everything was resumed', (await page(app, `!document.getElementById('restore-bar')`)));
     // a normal quit marks the record
     process.kill(app.proc.pid, 'SIGTERM');

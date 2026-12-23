@@ -66,14 +66,21 @@ function build(opts) {
 
 // The other-project question: a pane asks to put tiles in a project that is not its own.
 // opts: { asker: 'Claude 1', home: 'api', project: 'docs', verb: 'open tiles' | 'move tiles' | 'merge tabs' }
-function buildProject({ asker, askerFull, home, project, verb }) {
+function buildProject({ asker, askerFull, home, project, verb, open = false }) {
   return {
     message: `Let ${asker} work in “${project}” too?`,
     detail: `${asker} works in “${home}”. If you let it, until you quit Runcom it can ${verb} in “${project}”, which may hold other work of yours. `
       + `Without this, what it creates stays in “${home}”. Only say yes if you asked ${asker} to work there.`
+      + (open ? `\n\n\u201c${project}\u201d does not ask before agents use its tiles, so this also lets ${asker} reach every tile there.` : '')
       + (askerFull ? `\n\nAsking: ${askerFull}.` : ''),
     buttons: ['Let it', NOT_NOW],
   };
+}
+
+// The third button of a permission sheet: allow, and stop asking in this project (trust.js).
+function withDontAsk(q, project) {
+  return { always: 'Don\u2019t ask again in this project',
+    detail: `${q.detail}\n\n\u201cDon\u2019t ask again in this project\u201d means any program in any tile of \u201c${project}\u201d can read and type into the other tiles there, with no question, until you switch it off or close the project.` };
 }
 
 // A text that is too long, shortened in the middle with an ellipsis, so that it never reads as a whole (a folder cut at
@@ -90,4 +97,4 @@ function shorten(text, max = 40) {
   const head = Math.ceil((max - 1) / 2);
   return `${s.slice(0, head)}…${s.slice(s.length - (max - 1 - head))}`;
 }
-module.exports = { build, buildProject, nameList, NOT_NOW, shorten };
+module.exports = { build, buildProject, withDontAsk, nameList, NOT_NOW, shorten };

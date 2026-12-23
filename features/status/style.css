@@ -1,0 +1,17 @@
+/* Status: see status-contract.md. "? stopped early?" is amber and never filled (filled means "needs you"). Size, radius and
+   font come from each appearance's own chip rules. It is outlined where that appearance outlines "done" and "working", and
+   plain text where it does not. The doubled classes outrank every appearance's chip colours. */
+:root .status-chip.stopped.stopped { display: inline-block; color: var(--amber); background: none; border: 1px solid var(--amber); font-weight: 700; }
+html.ui-aurora .status-chip.stopped.stopped { display: inline-flex; align-items: center; gap: 5px; }
+html.ui-void .status-chip.stopped.stopped { border: none; padding: 2px 0; }
+html.ui-hud .status-chip.stopped.stopped, html.ui-blueprint .status-chip.stopped.stopped { border: none; padding: 0; }
+:root .ov-chip.ov-chip.k-stopped { color: var(--amber); background: none; border-color: var(--amber); font-weight: 700; }
+:root #palette .row .pc.stopped.stopped { color: var(--amber); background: none; border-color: var(--amber); }
+:root #status #st-sum .s-stop { color: var(--amber); }
+/* a tab with nothing waiting but a tile that stopped early: not the "done" tick */
+:root .tab.attention.stopped-early .tab-name:not([data-need])::after { content: ' ?'; color: var(--amber); font-weight: 700; }
+/* "4m · agent said" is longer than the age was: rather than cut the pane's name short, it moves to a line of its own. */
+:root .ov-row .ov-top { flex-wrap: wrap; row-gap: 0; }
+:root .ov-row .ov-top .ov-who { flex: 1 1 12ch; }
+html.ui-void .ov-row.current .ov-top .ov-who { flex-basis: 17ch; } /* Void adds "· here" after the name */
+:root .ov-row .ov-top .ov-age { margin-left: auto; }

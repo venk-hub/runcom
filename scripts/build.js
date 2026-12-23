@@ -13,6 +13,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { checkApp, checkNativeArch, productionPackages, APP_TOP_LEVEL, RUNTIME_ASSETS } = require('./check-bundle');
 
 const ROOT = path.join(__dirname, '..');
@@ -46,6 +47,7 @@ function makeIgnore(arch) {
     const segs = p.split('/').slice(1);
     if (!top.has(segs[0])) return true;
     if (segs[0] === 'assets') return segs.length > 1 && !RUNTIME_ASSETS.includes(segs[1]);
+    if (segs[0] === 'features' && (segs[1] === 'test' || /^test.*\.js$|\.test\.js$/.test(segs[segs.length - 1]))) return true; // module tests
     if (segs[0] === 'appearances') return segs.length > 1 && !/^[a-z0-9-]+\.(css|json)$/.test(segs[1]); // appearances/<id>.css + .json, not the README
     if (segs[0] !== 'node_modules') return false; // package.json, LICENSE, main.js ..., bin/**
     // node_modules: walk "node_modules/<pkg>[/node_modules/<pkg>...]" and find the owning package.
@@ -174,6 +176,12 @@ async function buildOne(packager, arch, outDir, sign, noticesDir) {
     }],
     // Runs before signing: a wrong-architecture or missing native module stops the build here.
     afterPrune: [async ({ buildPath }) => {
+      // Ship the node-pty compiled here from the patched source, not the stock prebuilt one. Before signing.
+      for (const f of ['pty.node', 'spawn-helper']) {
+        const to = path.join(buildPath, 'node_modules', 'node-pty', 'prebuilds', `darwin-${arch}`, f);
+        fs.copyFileSync(path.join(ROOT, 'node_modules', 'node-pty', 'build', 'Release', f), to);
+        fs.chmodSync(to, 0o755);
+      }
       const problems = checkNativeArch(buildPath, arch);
       if (problems.length) throw new Error('native modules do not match darwin-' + arch + ':\n  - ' + problems.join('\n  - '));
     }],
@@ -191,11 +199,14 @@ async function buildOne(packager, arch, outDir, sign, noticesDir) {
   const problems = checkApp(appPath, arch);
   if (problems.length) fail(`bundle check failed for ${appPath}:\n  - ` + problems.join('\n  - '));
   console.log(`bundle check passed: ${appPath}`);
+  if (arch === process.arch) execFileSync(process.execPath, [path.join(__dirname, 'test-pty-packaged.js'), appPath, '--leak-only'], { stdio: 'inherit', timeout: 60000 });
   return appPath;
 }
 
 async function main() {
   const o = parseArgs(process.argv.slice(2));
+  const stale = require('./patch-node-pty').stale();
+  if (stale) fail(stale);
   const outDir = path.resolve(ROOT, o.out);
   const { packager } = await import('@electron/packager');
   const sign = signingConfig();

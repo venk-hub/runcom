@@ -7,11 +7,12 @@
 //     A refusal is held: the next command fails at once and raises nothing; after the hold (shortened by GRIDTERM_NOTICE_HOLD_MS) the notice comes back.
 // Everything runs hidden (GRIDTERM_HIDDEN=1, temporary HOME, user-data and launcher folders): no window, nothing of the person's.
 'use strict';
+require('./temp-clean');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn, spawnSync } = require('child_process');
-const electron = require('electron');
+const electron = require('./hidden-electron');
 const control = require('../control');
 
 const APP = path.join(__dirname, '..');

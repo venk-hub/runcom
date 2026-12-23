@@ -6,12 +6,12 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 
 // What may sit directly in Contents/Resources/app. Anything else fails the check.
-const APP_TOP_LEVEL = ['package.json', 'main.js', 'preload.js', 'renderer.js', 'control.js', 'journal.js', 'index.html', 'style.css', 'LICENSE', 'NOTICE', 'bin', 'assets', 'appearances', 'node_modules'];
+const APP_TOP_LEVEL = ['package.json', 'main.js', 'preload.js', 'renderer.js', 'control.js', 'trust.js', 'journal.js', 'index.html', 'style.css', 'LICENSE', 'NOTICE', 'bin', 'assets', 'appearances', 'features', 'node_modules'];
 const RUNTIME_ASSETS = ['icon.png', 'demo']; // demo: the first-run demo's sample project
 // Files Runcom must ship next to the app code (licence notices and the legal texts Help > Legal opens).
 const RESOURCE_NOTICES = ['LICENSE', 'NOTICE', 'LICENSE.electron', 'LICENSES.chromium.html', 'THIRD_PARTY_NOTICES.md', 'LEGAL.md', 'PRIVACY.md', 'SECURITY.md'];
@@ -94,7 +94,22 @@ function checkNodePty(appDir, arch) {
     if (!fs.existsSync(p)) problems.push(`missing ${path.relative(appDir, p)}`);
     else if (f === 'spawn-helper' && !(fs.statSync(p).mode & 0o111)) problems.push(`${path.relative(appDir, p)} is not executable`);
   }
+  // The app loads the prebuilds binary (it has no build/), and the one npm installs there is stock node-pty, which leaks
+  // a terminal per tile. It must be the one compiled here from the patched source.
+  const stale = require('./patch-node-pty').stale();
+  const mine = path.join(ROOT, 'node_modules', 'node-pty', 'build', 'Release', 'pty.node');
+  const theirs = path.join(pre, `darwin-${arch}`, 'pty.node');
+  if (stale) problems.push(stale);
+  else if (fs.existsSync(theirs) && !sameBinary(mine, theirs)) problems.push(`${path.relative(appDir, theirs)} is not the patched node_modules/node-pty/build/Release/pty.node`);
   return problems;
+}
+
+// Byte for byte; a Developer ID signature rewrites the file, so there the linker's UUID of the code must match instead.
+function sameBinary(built, shipped) {
+  if (fs.readFileSync(built).equals(fs.readFileSync(shipped))) return true;
+  const signed = /TeamIdentifier=(?!not set)\S/.test(spawnSync('codesign', ['-dv', shipped], { encoding: 'utf8' }).stderr || '');
+  const uuid = (f) => execFileSync('dwarfdump', ['--uuid', f], { encoding: 'utf8' }).split(' ')[1];
+  return signed && uuid(built) === uuid(shipped);
 }
 
 // The legal texts: the licence is byte-identical to the repository's, LEGAL.md carries its full text, no draft marker or unfilled
@@ -142,7 +157,7 @@ function checkLegal(res, pkg) {
   if (words > 60) problems.push(`the first-launch notice is ${words} words (limit 60)`);
   try { // a nudge, not a failure: the privacy text should be re-read when code that writes to disk has changed since
     const m = (f) => fs.statSync(path.join(ROOT, f)).mtimeMs;
-    if (['main.js', 'control.js', 'journal.js'].some((f) => m(f) - m('PRIVACY.md') > 3600e3)) console.warn('note: PRIVACY.md is more than an hour older than main.js/control.js/journal.js: re-read it against the code');
+    if (['main.js', 'control.js', 'trust.js', 'journal.js'].some((f) => m(f) - m('PRIVACY.md') > 3600e3)) console.warn('note: PRIVACY.md is more than an hour older than main.js/control.js/journal.js: re-read it against the code');
   } catch {}
   return problems;
 }

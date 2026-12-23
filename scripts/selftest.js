@@ -6,6 +6,7 @@
 // Uses a throwaway GRIDTERM_USER_DATA, scrubs GRIDTERM_* variables inherited from a Runcom pane,
 // and fails on timeout (the app's own selftest has none) or if any pane did not answer.
 'use strict';
+require('./temp-clean');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -18,7 +19,7 @@ const timeoutMs = Number(opt('--timeout') || 60) * 1000;
 const rosetta = args.includes('--rosetta');
 
 const root = path.join(__dirname, '..');
-const exe = appPath ? path.join(path.resolve(appPath), 'Contents', 'MacOS', require(path.join(__dirname, '..', 'package.json')).productName) : require(path.join(root, 'node_modules', 'electron'));
+const exe = appPath ? path.join(path.resolve(appPath), 'Contents', 'MacOS', require(path.join(__dirname, '..', 'package.json')).productName) : require('./hidden-electron');
 const exeArgs = appPath ? ['--selftest'] : [root, '--selftest'];
 const [cmd, cmdArgs] = rosetta ? ['arch', ['-x86_64', exe, ...exeArgs]] : [exe, exeArgs];
 

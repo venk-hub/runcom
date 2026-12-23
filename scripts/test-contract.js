@@ -9,6 +9,7 @@
 // Panes are stand-ins ("fake PTYs") that record every byte written to them. A defect that is found but not yet fixed is
 // marked { todo: '<what>' }: reported, not hidden, and it doesn't fail the run. There are none open now.
 'use strict';
+require('./temp-clean');
 const { test, describe, after } = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('net');
@@ -206,6 +207,23 @@ describe('run: argv quoting, exit codes, timeout flag', { concurrency: true }, (
     assert.equal(res.code, 0);
     assert.deepEqual(fake.reqs[0].args, { target: '2', command: 'ls --timeout 3', timeout: 7 });
     assert.equal(fake.reqs[1].args.command, '-n x');
+  });
+
+  test('--timeout is accepted before the pane, right after it, and at the very end (as the help shows); after "--" it is the command\'s own (F5 of the real-agent test)', { timeout: 20000 }, async () => {
+    const fake = await fakeServer(() => ({ ok: true, id: 2, output: '', exitCode: 0 }));
+    const cwd = tmpdir();
+    await cli(['run', '--timeout', '9', '2', 'sleep', '8'], { sock: fake.sock, cwd });
+    await cli(['run', '2', '--timeout', '9', 'sleep', '8'], { sock: fake.sock, cwd });
+    await cli(['run', '2', 'sleep', '8', '--timeout', '9'], { sock: fake.sock, cwd });
+    await cli(['run', '2', '--', 'curl', '--timeout', '3', 'u'], { sock: fake.sock, cwd });
+    await cli(['run', '2', 'ls', '--timeout'], { sock: fake.sock, cwd });
+    await cli(['run', '2', '--timeout', '5', 'ls', '--timeout', '3'], { sock: fake.sock, cwd });
+    fake.close();
+    assert.deepEqual(fake.reqs.map((r) => r.args), [
+      { target: '2', command: 'sleep 8', timeout: 9 }, { target: '2', command: 'sleep 8', timeout: 9 }, { target: '2', command: 'sleep 8', timeout: 9 },
+      { target: '2', command: 'curl --timeout 3 u', timeout: undefined }, { target: '2', command: 'ls --timeout', timeout: undefined },
+      { target: '2', command: 'ls --timeout 3', timeout: 5 },
+    ].map((a) => JSON.parse(JSON.stringify(a))));
   });
 
   test('exit code contract: exit N → N, timed out → 124, pane closed → 1, server error → 1', { timeout: 20000 }, async () => {
@@ -1268,10 +1286,175 @@ describe('send guards, as documented · the "/" and "!" first characters, bytes,
     const help = await cli(['help'], { sock: h.sockPath, cwd: h.dir });
     const brief = await cli(['brief'], { sock: h.sockPath, cwd: h.dir });
     h.close();
-    assert.match(help.stdout, /starts with\s+"!" or "\/" is refused/);
-    assert.match(help.stdout, /Claude\s+Code 2\.1\.353 \(claude\.exe\) these refusals are not active yet/);
+    assert.match(help.stdout, /starts with "!"\s+or "\/" is refused for codex and claude/);
     assert.match(help.stdout, /--raw sends it as it is/);
     assert.match(brief.stdout, /with "\/" of any kind, a path\s+included/);
     assert.doesNotMatch(brief.stdout, /followed by a command name/);
+  });
+});
+
+// ======================================================================================================
+// A REAL Claude Code (2.1.353, 20 Dec 2026): its process is named "claude.exe", not "claude", and these screens are copies of what it
+// showed (scripts/fixtures/agents/). The guards used to look at the bare name only, so on a real Claude Code every one of them was
+// inert; the stand-ins above are named "codex" or "claude" and never showed it.
+const FIXD = path.join(__dirname, 'fixtures', 'agents');
+const real = (n) => fs.readFileSync(path.join(FIXD, n), 'utf8');
+function realClaude(h, id, { screenText, state = 'blocked', text = 'trust this folder' } = {}) {
+  const r = h.panes.get(id);
+  const ag = fakeAgent(h, id, { statusAt: 300 });
+  r.p.process = 'claude.exe';
+  r.cmd = 'claude --model sonnet';
+  r.proto = state ? { state, text, at: Date.now() } : undefined;
+  h.meta[id].screen = () => screenText;
+  return ag;
+}
+const BIG = `Task: please read the notes.\n${'More detail of the brief goes here, line after line.\n'.repeat(60)}`;
+
+describe('Real Claude Code (claude.exe): the send guards work on its real screens', { concurrency: true }, () => {
+  test('a long brief at the real "Trust this folder?" question: refused, nothing typed (it used to pick "No, exit")', { timeout: 20000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    const ag = realClaude(h, 2, { screenText: real('claude-trust.txt') });
+    const res = await h.call(1, 'send', { target: '2', text: BIG });
+    const written = h.written(2);
+    h.close();
+    assert.equal(res.ok, false);
+    assert.match(res.error, /waiting for an answer to a question, not for a task/);
+    assert.match(res.error, /whether it may work in this folder/);
+    assert.match(res.error, /runcom key 2 down enter/, 'it must say the key that means yes: down, enter (plain Enter is "No, exit")');
+    assert.equal(written, '');
+    assert.equal(ag.submissions.length, 0);
+  });
+
+  test('a long brief at the real approval question ("Do you want to proceed?"): refused, nothing typed', { timeout: 20000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    realClaude(h, 2, { screenText: real('claude-approval.txt'), text: 'approve Bash: touch x' });
+    const res = await h.call(1, 'send', { target: '2', text: BIG });
+    const written = h.written(2);
+    h.close();
+    assert.equal(res.ok, false);
+    assert.match(res.error, /waiting for an answer/);
+    assert.match(res.error, /run a command or change a file/);
+    assert.equal(written, '');
+  });
+
+  test('"!" and "/" first characters are refused for a real Claude Code, a 3 000-character "!" text included; --raw lets them through', { timeout: 20000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    realClaude(h, 2, { screenText: real('claude-idle-ghost.txt'), state: 'idle', text: '' });
+    const texts = ['!ls -la', `!${'x'.repeat(3000)}`, '/clear', '/Users/x/file please read', `/${'y'.repeat(3000)}`];
+    const res = [];
+    for (const text of texts) res.push(await h.call(1, 'send', { target: '2', text, enter: false }));
+    const writtenRefused = h.written(2);
+    const raw = await h.call(1, 'send', { target: '2', text: '!echo hi', enter: false, raw: true });
+    const fine = await h.call(1, 'send', { target: '2', text: 'Task: do it', enter: false });
+    h.close();
+    res.forEach((r, i) => { assert.equal(r.ok, false, `text ${i} was not refused`); assert.match(r.error, /Nothing was typed/); });
+    assert.equal(writtenRefused, '', 'something was typed');
+    assert.equal(raw.ok, true, raw.error);
+    assert.equal(fine.ok, true, fine.error);
+  });
+
+  test('an idle real Claude Code with a suggested prompt shown as ghost text is not "blocked": a brief goes in', { timeout: 20000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    const ag = realClaude(h, 2, { screenText: real('claude-idle-ghost.txt'), state: 'idle', text: '' });
+    h.meta[2].bracketed = true;
+    const res = await h.call(1, 'send', { target: '2', text: BIG });
+    h.close();
+    assert.equal(res.ok, true, res.error);
+    assert.equal(ag.submissions.length, 1);
+  });
+
+  test('a real Claude Code whose process name is not yet followed by any state report is "unreported", not "typed"', { timeout: 20000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    realClaude(h, 2, { screenText: real('claude-startup-trusted.txt'), state: null });
+    const res = await h.call(1, 'send', { target: '2', text: 'Task: one line' });
+    h.close();
+    assert.equal(res.ok, true, res.error);
+    assert.equal(res.results[2], 'unreported');
+  });
+});
+
+// A pane that starts as a shell and becomes a real Claude Code (claude.exe) that asks the real trust question, with the real behaviour
+// of its keys: "No, exit" is highlighted, so Enter alone quits it; down moves the highlight to "Yes, I trust this folder".
+function shellThenRealClaude(h, id) {
+  const r = h.panes.get(id);
+  const ag = fakeAgent(h, id, { statusAt: 300 });
+  const agentWrite = r.p.write;
+  const agentScreen = h.meta[id].screen;
+  let stage = 'shell';
+  let typed = '';
+  ag.keys = [];
+  ag.quit = false;
+  r.p.process = 'zsh';
+  r.proto = undefined;
+  h.meta[id].screen = () => (stage === 'trust' ? real('claude-trust.txt') : stage === 'trust-yes' ? real('claude-trust-after-down.txt') : stage === 'agent' ? `${agentScreen()}\n⏸ manual mode on · ? for shortcuts · ← for agents` : '$ ');
+  r.p.write = (d) => {
+    if (stage === 'shell') {
+      r.p.written += d;
+      if (d === '\x15') typed = ''; else if (d !== '\r') typed += d;
+      if (d === '\r' && /claude/.test(typed)) {
+        h.started = typed;
+        setTimeout(() => { stage = 'trust'; r.p.process = 'claude.exe'; r.cmd = 'claude --model sonnet'; r.proto = { state: 'blocked', text: 'trust this folder', at: Date.now() }; r.lastOut = Date.now(); }, 150);
+      }
+      return;
+    }
+    if (stage === 'trust' || stage === 'trust-yes') {
+      r.p.written += d;
+      for (const k of d.match(/\x1b\[[AB]|\r|\x1b|[^\x1b\r]+/g) || []) { // one write can carry several keys
+        ag.keys.push(k === '\r' ? 'enter' : k === '\x1b[B' ? 'down' : k === '\x1b[A' ? 'up' : k === '\x1b' ? 'esc' : k);
+        if (k === '\x1b[B') stage = 'trust-yes';
+        else if (k === '\x1b[A') stage = 'trust';
+        else if (k === '\r') {
+          if (stage === 'trust-yes') { ag.trusted = true; setTimeout(() => { stage = 'agent'; r.proto = { state: 'idle', text: '', at: Date.now() }; r.lastOut = Date.now(); }, 150); } else { ag.quit = true; stage = 'shell'; r.p.process = 'zsh'; r.proto = undefined; }
+        }
+      }
+      return;
+    }
+    agentWrite(d);
+  };
+  return ag;
+}
+
+describe('runcom start claude --trust: answers the real trust question with the right keys', { concurrency: true }, () => {
+  test('with --trust it presses down, then Enter (never the default "No, exit"), then sends the task and confirms "working"', { timeout: 30000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    const ag = shellThenRealClaude(h, 2);
+    const task = path.join(h.dir, 'task.txt');
+    fs.writeFileSync(task, 'Task: do the thing.\n');
+    const res = await cli(['start', '2', 'claude', '--trust', '--task', task], { sock: h.sockPath, cred: h.creds[1], pane: 1, cwd: h.dir, timeout: 25000 });
+    h.close();
+    assert.equal(res.code, 0, res.stderr + res.stdout);
+    assert.deepEqual(ag.keys, ['down', 'enter'], 'the keys that reached Claude Code');
+    assert.equal(ag.quit, false, 'Claude Code was quit by pressing Enter on "No, exit"');
+    assert.ok(ag.trusted);
+    assert.match(res.stdout, /keys pressed: down enter/);
+    assert.equal(ag.submissions.length, 1);
+    assert.match(ag.submissions[0], /^Task: do the thing\./);
+    assert.match(res.stdout, /has started working/);
+  });
+
+  test('without --trust it presses nothing and says which keys mean yes (exit 3)', { timeout: 30000 }, async () => {
+    const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+    const ag = shellThenRealClaude(h, 2);
+    const res = await cli(['start', '2', 'claude'], { sock: h.sockPath, cred: h.creds[1], pane: 1, cwd: h.dir, timeout: 25000 });
+    h.close();
+    assert.equal(res.code, 3, res.stderr + res.stdout);
+    assert.match(res.stderr, /Whether to trust a folder is your call/);
+    assert.match(res.stderr, /runcom key 2 down enter/);
+    assert.deepEqual(ag.keys, []);
+    assert.equal(ag.quit, false);
+  });
+});
+
+describe('wait shows the real Claude Code questions with the keys that answer them', { concurrency: true }, () => {
+  test('trust question: "yes = runcom key 2 down enter"; approval question: "yes = enter", "no = esc"', { timeout: 20000 }, async () => {
+    for (const [file, text, yes] of [['claude-trust.txt', 'trust this folder', 'down enter'], ['claude-approval.txt', 'approve Bash', 'enter']]) {
+      const h = await harness({ 1: {}, 2: { createdBy: 1 } });
+      realClaude(h, 2, { screenText: real(file), text });
+      const res = await cli(['wait', '2', '--timeout', '5'], { sock: h.sockPath, cred: h.creds[1], pane: 1, cwd: h.dir });
+      h.close();
+      assert.equal(res.code, 3, res.stderr);
+      assert.match(res.stdout, new RegExp(`yes = runcom key 2 ${yes}`), res.stdout);
+      assert.match(res.stdout, /(no|not now) = runcom key 2 esc/);
+    }
   });
 });

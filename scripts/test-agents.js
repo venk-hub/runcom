@@ -150,3 +150,68 @@ test('the exit codes of send and start are written down in runcom help, runcom b
   assert.match(readme, /`runcom start` exits with 0 when the agent has started working.*2 when the agent was not ready.*3 when it asks something.*4 when it did not start.*5 when the task was typed/s);
   assert.match(changelog, /`runcom send` can now exit 5 where it used to exit 0/);
 });
+
+// ----- Recognition: table-driven, from real process names (F1 of the real-agent test: Claude Code is "claude.exe") -----
+const FIX = require('path').join(__dirname, 'fixtures', 'agents');
+const cases = JSON.parse(require('fs').readFileSync(require('path').join(FIX, 'process-names.json'), 'utf8')).cases;
+const screen = (n) => require('fs').readFileSync(require('path').join(FIX, n), 'utf8');
+
+test('agentOf: every fixture (real process names and command lines, wrappers, versioned binaries, lookalikes) is recognised or refused', () => {
+  const wrong = cases.filter((c) => ag.agentOf(c.process, c.cmd) !== c.agent).map((c) => `${c.process} | ${c.cmd} -> ${JSON.stringify(ag.agentOf(c.process, c.cmd))}, wanted ${JSON.stringify(c.agent)}`);
+  assert.deepEqual(wrong, []);
+});
+
+test('the fixtures include names taken from REAL agent processes, for every agent in the table (this test would have caught "claude.exe")', () => {
+  for (const name of Object.keys(ag.AGENTS)) {
+    const real = cases.filter((c) => c.agent === name && c.real);
+    assert.ok(real.length >= 2, `no fixture from a real ${name} process`);
+    assert.ok(real.every((c) => /\S/.test(c.source)), 'a real fixture must say where it came from');
+    assert.ok(real.some((c) => c.process !== name || /\//.test(c.cmd)), `${name}: every real fixture is just the bare name "${name}", which is how a stand-in is named; a real one has a longer command line or another process name`);
+  }
+  assert.ok(cases.some((c) => c.process === 'claude.exe' && c.real), 'the real Claude Code process name is claude.exe');
+  assert.ok(cases.filter((c) => !c.agent).length >= 5, 'lookalikes that must NOT be recognised');
+});
+
+test('the real Claude Code screens (2.1.353): the trust question and an approval question are recognised; idle, ghost-text and busy screens are not questions', () => {
+  const trust = ag.questionOf('claude', screen('claude-trust.txt'));
+  assert.equal(trust.id, 'trust');
+  assert.equal(trust.safe, 'yes');
+  assert.equal(trust.answers.yes, 'down enter', 'Enter alone is "No, exit": yes is the highlight moved down, then Enter');
+  assert.equal(trust.answers.no, 'esc');
+  const after = ag.questionOf('claude', screen('claude-trust-after-down.txt'));
+  assert.equal(after.answers.yes, 'enter', 'with the highlight already on Yes, only Enter');
+  const appr = ag.questionOf('claude', screen('claude-approval.txt'));
+  assert.equal(appr.id, 'approval');
+  assert.equal(appr.answers.yes, 'enter');
+  assert.equal(appr.answers.no, 'esc');
+  assert.equal(appr.safe, 'no');
+  for (const f of ['claude-idle-ghost.txt', 'claude-startup-trusted.txt', 'claude-busy.txt']) assert.equal(ag.questionOf('claude', screen(f)), null, f);
+  assert.equal(ag.questionOf('codex', screen('codex-idle.txt')), null);
+});
+
+test('a trust screen whose highlight is not where we know is answered with the right number of arrow keys, or not at all', () => {
+  const lines = screen('claude-trust.txt');
+  const flipped = lines.replace('❯ No, exit', '  No, exit').replace('  Yes, I trust this folder', '❯ Yes, I trust this folder');
+  assert.equal(ag.questionOf('claude', flipped).answers.yes, 'enter');
+  assert.equal(ag.questionOf('claude', flipped).answers.no, 'esc');
+  const noMarker = lines.replace('❯ ', '  ');
+  assert.equal(ag.questionOf('claude', noMarker).answers.yes, undefined, 'no highlighted option: no key is guessed');
+  const noYes = lines.replace('Yes, I trust this folder', 'Continue');
+  assert.equal(ag.questionOf('claude', noYes).answers.yes, undefined);
+});
+
+test('"/" and "!" first characters are refused for Claude Code and for Codex, whatever the process is called', () => {
+  for (const proc of ['claude.exe', 'codex']) {
+    const a = ag.agentOf(proc, '');
+    assert.match(ag.firstCharProblem(a, '!ls -la'), /shell command/);
+    assert.match(ag.firstCharProblem(a, `!${'x'.repeat(3000)}`), /shell command/);
+    assert.match(ag.firstCharProblem(a, '/clear'), /slash command/);
+    assert.match(ag.firstCharProblem(a, '/Users/x/file please read'), /slash command/);
+    assert.equal(ag.firstCharProblem(a, 'Task: do it'), '');
+  }
+});
+
+test('the real Claude Code footer lines are footers (they hold "?" and must not look like a question)', () => {
+  for (const l of ['⏸ manual mode on · ? for shortcuts · ← for agents', '⏵⏵ auto mode on (shift+tab to cycle) · ← for agents', '⏸ manual mode on · esc to interrupt', 'Advisor is deprecated and turns off on January 5 · /advisor']) assert.equal(ag.isFooter('claude', l), true, l);
+  assert.equal(ag.isFooter('claude', 'Do you want to proceed?'), false);
+});

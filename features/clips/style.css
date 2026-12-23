@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Module "clips". Only the appearances' variables. It is docked: the grid is narrowed by its width. */
+.ft-right.ft-mod-clips { width: min(300px, max(30vw, 260px)); }
+.ft-right.ft-mod-clips > .ft-body { display: flex; flex-direction: column; gap: 8px; padding: 12px; overflow: hidden; border-color: var(--edge); }
+.ft-right.ft-mod-clips:focus-within > .ft-body { border-color: var(--neon); }
+.ft-mod-clips .cl-head, .ft-mod-clips .cl-tools, .ft-mod-clips .cl-actions, .ft-mod-clips .cl-buttons, .ft-mod-clips .cl-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ft-mod-clips .cl-title { margin: 0; color: var(--strong); font-size: 13px; }
+.ft-mod-clips .cl-head .cl-count { flex: 1; color: var(--dim); }
+.ft-mod-clips button { background: var(--bg2); color: var(--fg); border: 1px solid var(--edge); border-radius: 6px; padding: 3px 8px; font: inherit; cursor: pointer; }
+.ft-mod-clips button.cl-primary { background: var(--neon); color: var(--bg0); border-color: var(--neon); font-weight: 700; }
+.ft-mod-clips button:disabled { background: var(--bg1); color: var(--dim); border-style: dashed; cursor: default; }
+.ft-mod-clips button:focus-visible, .ft-mod-clips textarea:focus-visible, .ft-mod-clips .cl-text:focus-visible, .ft-mod-clips .cl-dests:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+.ft-mod-clips [hidden] { display: none; }
+.ft-mod-clips .cl-status:empty { display: none; }
+.ft-mod-clips .cl-warn { color: var(--amber); }
+.ft-mod-clips .cl-bad { color: var(--red); }
+.ft-mod-clips .cl-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; outline: none; padding: 2px; }
+.ft-mod-clips .cl-clip { flex: none; background: var(--bg1); border: 1px solid var(--line2); border-radius: 8px; padding: 8px; cursor: pointer; }
+.ft-mod-clips .cl-clip.on { background: var(--bg2); border-color: var(--edge); border-left-width: 4px; }
+.ft-mod-clips .cl-list:focus-within .cl-clip.on { outline: 2px solid var(--neon); outline-offset: -1px; border-color: var(--neon); }
+.ft-mod-clips .cl-badge { flex: 1; color: var(--strong); overflow-wrap: anywhere; }
+.ft-mod-clips .cl-age, .ft-mod-clips .cl-trust:not(.cl-warn), .ft-mod-clips .cl-note, .ft-mod-clips .cl-label { color: var(--dim); }
+.ft-mod-clips .cl-preview { margin: 4px 0; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ft-mod-clips .cl-clip:not(.on) .cl-actions { display: none; }
+.ft-mod-clips .cl-cue { color: var(--dim); font-size: 11px; visibility: hidden; }
+.ft-right.ft-mod-clips:focus-within .cl-cue { visibility: visible; }
+.ft-overlay.ft-mod-clips > .ft-body { display: flex; flex-direction: column; gap: 8px; border-color: var(--edge); }
+.ft-overlay.ft-mod-clips p { margin: 0; }
+.ft-mod-clips .cl-text { flex: none; margin: 0; max-height: 30vh; overflow: auto; background: var(--bg0); color: var(--fg); border: 1px solid var(--line2); border-radius: 6px; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ft-mod-clips .cl-editor { flex: none; height: 36vh; resize: vertical; background: var(--bg0); color: var(--fg); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; font: inherit; }
+.ft-mod-clips .cl-dests { flex: none; max-height: 22vh; overflow: auto; padding: 2px; }
+.ft-mod-clips .cl-dest { padding: 6px 8px; border: 1px solid var(--line2); border-radius: 6px; margin-bottom: 4px; cursor: pointer; }
+.ft-mod-clips .cl-dest.on { background: var(--bg2); border: 2px solid var(--neon); }

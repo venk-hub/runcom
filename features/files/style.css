@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* The shell of the file viewer. Colours: the appearance variables only. */
+.files-panel.ft-right { width: clamp(360px, 46vw, 760px); }
+.files-panel > .ft-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; min-width: 0; }
+.files-top, .files-bar, .files-tools { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.files-bar { flex-wrap: wrap; }
+.files-tools { flex-wrap: wrap; }
+.files-gap { flex: 1; }
+.files-name { font-weight: 600; color: var(--strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-mark { color: var(--amber); font-size: 11px; white-space: nowrap; }
+.files-mark[hidden], .files-panel button[hidden] { display: none; }
+.files-where { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-panel button { background: var(--bg2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.files-panel button[aria-pressed="true"] { border-color: var(--cyan); color: var(--strong); }
+.files-panel button:focus-visible, .files-query:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.files-status { color: var(--amber); font-size: 11px; }
+.files-status:empty { display: none; }
+.files-stage { flex: 1; min-height: 0; display: flex; border: 1px solid var(--line); border-radius: 4px; background: var(--bg0); overflow: hidden; }
+.files-view { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+.files-state { margin: auto; padding: 16px; color: var(--dim); text-align: center; }
+.files-state-error { color: var(--fg); }
+.files-picker > .ft-body { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.files-query { background: var(--bg2); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: inherit; }
+.files-list { overflow: auto; min-height: 0; }
+.files-row { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.files-row.sel { background: var(--bg2); }
+.files-row b { font-weight: 600; color: var(--strong); }
+.files-row span { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.files-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; flex-shrink: 0; border-bottom: 1px solid var(--line); }
+.files-tabs[hidden] { display: none; }
+.files-tab { display: flex; align-items: center; flex-shrink: 0; max-width: 220px; border-bottom: 2px solid transparent; }
+.files-tab.on { border-bottom-color: var(--cyan); }
+.files-panel .files-tab button { background: none; border-color: transparent; }
+.files-panel .files-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files-tab.on .files-tab-name { color: var(--strong); }
+.files-tab.preview .files-tab-name { font-style: italic; }
+.files-panel .files-tab-close { color: var(--dim); padding: 2px 5px; }
+.files-panel .files-tab button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }

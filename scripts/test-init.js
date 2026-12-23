@@ -1,6 +1,7 @@
 // Tests for `runcom init` (bin/init.js), plain Node, in temporary folders: what it writes, that it never overwrites
 // anything, and that --remove takes out exactly what init added. Run: node scripts/test-init.js
 'use strict';
+require('./temp-clean');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -23,7 +24,7 @@ async function init(d, flags = {}, ask) { const out = []; await INIT.run({ cwd: 
   let d = fresh();
   let out = await init(d);
   const note = r(d, 'AGENTS.md');
-  check('a plain init creates AGENTS.md and CLAUDE.md with the same block, and nothing else', note !== null && note === r(d, 'CLAUDE.md') && tree(d).join() === 'AGENTS.md,CLAUDE.md', tree(d).join());
+  check('a plain init creates AGENTS.md and CLAUDE.md with the same block, RUNCOM.md, and nothing else', note !== null && note === r(d, 'CLAUDE.md') && tree(d).join() === 'AGENTS.md,CLAUDE.md,RUNCOM.md', tree(d).join());
   check('the note is short enough to read whole (under 30 lines, under 3000 characters)', note.split('\n').length < 30 && note.length < 3000, `${note.split('\n').length} lines, ${note.length} chars`);
   const must = [
     ['the driver stays in its own pane', /stays in its own pane/], ['workers opened in its OWN project', /in its OWN project/], ['in a tab named for the job', /tab named for the job/],
@@ -55,6 +56,61 @@ async function init(d, flags = {}, ask) { const out = []; await INIT.run({ cwd: 
     await init(d, { remove: true });
     check(`existing AGENTS.md (${name}): --remove gives back the file byte for byte`, r(d, 'AGENTS.md') === text && r(d, 'CLAUDE.md') === text + 'more\n', JSON.stringify([r(d, 'AGENTS.md'), r(d, 'CLAUDE.md')]));
   }
+  // ---- setting up from the app: preview, set up, undo (the card's three calls) ----
+  const snap = (dir) => tree(dir).map((f) => `${f}=${f.endsWith('/') ? '' : r(dir, f)}`).join('\n');
+  d = fresh(); w(d, 'CLAUDE.md', 'My rules.'); w(d, 'src/a.js', '1\n');
+  const before = snap(d);
+  const pv = INIT.preview(d);
+  check('preview and status write nothing', INIT.status(d).offerable && !INIT.status(d).setUp && snap(d) === before);
+  let res = INIT.setUp(d);
+  check('set up: the three files, no board or briefs', res.ok && res.line && tree(d).join() === 'AGENTS.md,CLAUDE.md,RUNCOM.md,src/,src/a.js', JSON.stringify(res) + tree(d).join());
+  check('the preview is exactly what was written', pv.every((p) => (p.action === 'create' ? r(d, p.name) === p.text : r(d, p.name) === 'My rules.' + p.text)), JSON.stringify(pv.map((p) => p.action)));
+  check('the section tells agents to read RUNCOM.md, and about runcom remember', r(d, 'CLAUDE.md').includes(INIT.LINE) && /runcom remember/.test(r(d, 'AGENTS.md')) && INIT.status(d).setUp);
+  check('setting up again changes nothing', INIT.setUp(d).already === true);
+  let u = INIT.undo(d, res.record);
+  check('undo gives the folder back byte for byte', u.ok && snap(d) === before, snap(d));
+  res = INIT.setUp(d);
+  fs.appendFileSync(path.join(d, 'CLAUDE.md'), 'Later.\n'); fs.appendFileSync(path.join(d, 'RUNCOM.md'), '- a note\n');
+  u = INIT.undo(d, res.record);
+  check('undo keeps what was written since, and says which file it kept', r(d, 'CLAUDE.md') === 'My rules.Later.\n' && /- a note/.test(r(d, 'RUNCOM.md')) && !u.ok && /RUNCOM.md/.test(u.messages.join()), JSON.stringify([r(d, 'CLAUDE.md'), u]));
+  d = fresh(); w(d, 'RUNCOM.md', '- someone else\'s note\n');
+  res = INIT.setUp(d);
+  check('a RUNCOM.md with text in it is untouched and agents are not told to read it', res.ok && !res.line && r(d, 'RUNCOM.md') === '- someone else\'s note\n' && !r(d, 'CLAUDE.md').includes('RUNCOM.md') && /left as it is/.test(res.messages.join()), JSON.stringify(res.messages));
+  w(d, 'CLAUDE.md', r(d, 'CLAUDE.md').replace('## Runcom', `${INIT.LINE}\n\n## Runcom`));
+  await init(d);
+  check('a refresh keeps the line once the person accepted it', r(d, 'CLAUDE.md').includes(INIT.LINE));
+  d = fresh(); w(d, 'RUNCOM.md', '- mine\n');
+  res = INIT.setUp(d, { trusted: true });
+  check('notes the person has accepted: agents are told to read them', res.line && r(d, 'AGENTS.md').includes(INIT.LINE) && r(d, 'RUNCOM.md') === '- mine\n');
+  const ud = fresh(); w(ud, 'features/memory.json', JSON.stringify({ v: 1, data: { trusted: { [fs.realpathSync(d)]: true } } }));
+  check('trust is read from Runcom\'s own folder, never the project', INIT.trustedIn(ud, d) && !INIT.trustedIn(d, d));
+  d = fresh(); w(d, 'CLAUDE.md', `<!-- gridterm:start sep=0 -->\n${INIT.LINE}\n<!-- gridterm:end -->\n`);
+  const lineOnly = snap(d);
+  check('a block with only the notes line is not "set up"', !INIT.status(d).setUp);
+  res = INIT.setUp(d); INIT.undo(d, res.record);
+  check('undo puts that block back', snap(d) === lineOnly, snap(d));
+  d = fresh(); w(d, 'AGENTS.md', 'A\n'); fs.symlinkSync('AGENTS.md', path.join(d, 'CLAUDE.md'));
+  res = INIT.setUp(d);
+  check('CLAUDE.md linked to AGENTS.md gets one section', res.ok && r(d, 'CLAUDE.md').split('## Runcom').length === 2);
+  INIT.undo(d, res.record);
+  check('... and undo restores it, link kept', r(d, 'AGENTS.md') === 'A\n' && fs.lstatSync(path.join(d, 'CLAUDE.md')).isSymbolicLink());
+  const outside = fresh(); w(outside, 'mine.md', 'private\n');
+  d = fresh(); fs.symlinkSync(path.join(outside, 'mine.md'), path.join(d, 'CLAUDE.md'));
+  INIT.setUp(d);
+  check('a link out of the folder is not written through', r(outside, 'mine.md') === 'private\n');
+  d = fresh(); w(d, 'CLAUDE.md', 'x\n'); fs.chmodSync(path.join(d, 'CLAUDE.md'), 0o444);
+  res = INIT.setUp(d);
+  check('a read-only file: said plainly, nothing written', !res.ok && /read-only/.test(res.error) && tree(d).join() === 'CLAUDE.md', JSON.stringify(res));
+  d = fresh(); fs.chmodSync(d, 0o555);
+  res = INIT.setUp(d);
+  check('a folder that is not writable: said plainly', !res.ok && /can't write in this folder/.test(res.error) && !INIT.status(d).writable, JSON.stringify(res));
+  fs.chmodSync(d, 0o755);
+  check('the home folder is never offered', !INIT.status(os.homedir()).offerable);
+  const NOTES = fs.existsSync(path.join(__dirname, '..', 'features', 'memory', 'notes.js')) ? require('../features/memory/notes') : {};
+  if (NOTES.FILE === INIT.NOTES_FILE) check('the notes header is features/memory\'s', INIT.NOTES_TEMPLATE.startsWith(NOTES.HEADER.join('\n') + '\n'));
+  if (NOTES.LINE) check('the line agents are given is features/memory\'s', INIT.LINE === NOTES.LINE);
+  check('runcom help says the app offers this by itself', /app offers it by\s+itself/.test(execFileSync(process.execPath, [CLI, 'help'], { encoding: 'utf8' })));
+
   d = fresh(); w(d, 'AGENTS.md', 'Mine.\n');
   await init(d);
   fs.appendFileSync(path.join(d, 'AGENTS.md'), 'Added by hand later.\n');

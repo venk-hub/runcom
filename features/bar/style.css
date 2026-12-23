@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Module "bar". Runcom chrome uses only shared appearance tokens. */
+.ft-bar.ft-mod-bar { padding-top: 52px; }
+.ft-bar.ft-mod-bar > .ft-body { width: min(700px, 92vw); max-height: 78vh; padding: 0; background: var(--bg1); border: 1px solid var(--edge); border-radius: 10px; }
+.k09-box { color: var(--fg); font: 13px ui-monospace, monospace; }
+.k09-input { display: block; box-sizing: border-box; width: 100%; height: 50px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line2); outline: 0; background: var(--bg1); color: var(--strong); font: 16px ui-monospace, monospace; }
+.k09-input:focus { box-shadow: inset 0 -2px var(--neon); }
+.k09-input::placeholder { color: var(--fg); opacity: 1; }
+.k09-list { padding: 6px; }
+.k09-list h3, .k09-empty, .k09-sub, .k09-more { margin: 8px 10px; }
+.k09-list h3 { color: var(--strong); }
+.k09-sub, .k09-more { color: var(--fg); }
+.k09-row { display: grid; grid-template-columns: 20px minmax(140px, 1.2fr) 90px minmax(80px, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--fg); text-align: left; font: inherit; }
+.k09-row.selected, .k09-row:hover { background: var(--bg2); box-shadow: inset 3px 0 var(--neon); }
+.k09-row:focus-visible { outline: 2px solid var(--neon); }
+.k09-row strong { overflow: hidden; color: var(--strong); text-overflow: ellipsis; white-space: nowrap; }
+.k09-state, .k09-message { overflow: hidden; color: var(--fg); text-overflow: ellipsis; white-space: nowrap; }
+.k09-action { color: var(--fg); }
+.k09-dot.needs { color: var(--amber); }
+.k09-dot.error { color: var(--red); }
+.k09-dot.working { color: var(--cyan); }
+.k09-dot.done { color: var(--neon); }
+.k09-foot, .k09-hint { min-height: 30px; padding: 0 16px; border-top: 1px solid var(--line); padding-block: 6px; line-height: 18px; color: var(--fg); }
+.k09-hint { color: var(--fg); }
+.k09-target { outline: 2px solid var(--neon) !important; outline-offset: 1px; }
+.pane.k09-target { position: relative; }
+.pane > .ft-tilebar.ft-mod-bar { top: 26px; right: 8px; bottom: auto; left: auto; padding: 0; border: 0; background: none; }
+.k09-badge { display: block; padding: 1px 7px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg1); color: var(--strong); font: 11px ui-monospace, monospace; }
+html.k09-open .pane.focused { box-shadow: none; border-color: var(--line); }
+@media (max-width: 600px) { .k09-row { grid-template-columns: 18px minmax(100px,1fr) 74px auto; } .k09-message { display: none; } }

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+// Modules (features/): one request channel and one event channel to features/host.js.
+contextBridge.exposeInMainWorld('featureHost', {
+  invoke: (module, method, args) => ipcRenderer.invoke('features:invoke', module, method, args),
+  on: (cb) => ipcRenderer.on('features:event', (_e, module, event, data) => cb(module, event, data)),
+});
+
 contextBridge.exposeInMainWorld('term', {
   create: (cols, rows, cwd, wantId) => ipcRenderer.invoke('pty:create', { cols, rows, cwd, wantId }),
   cwd: (id) => ipcRenderer.invoke('pty:cwd', id),
@@ -44,6 +50,9 @@ contextBridge.exposeInMainWorld('term', {
   savedProjectPut: (name, setup, replace) => ipcRenderer.invoke('projects:saved-put', name, setup, replace),
   savedProjectDelete: (name) => ipcRenderer.invoke('projects:saved-delete', name),
   pickFolder: () => ipcRenderer.invoke('dialog:folder'),
+  trustState: (project) => ipcRenderer.invoke('trust:state', project), // the person's "don't ask" switch: read, and off
+  trustOff: () => ipcRenderer.send('trust:off'),
+  onTrustChanged: (cb) => ipcRenderer.on('trust:changed', () => cb()),
   undoLabels: (l) => ipcRenderer.send('menu:undo-labels', l), // Edit › Undo Merge / Undo Reorder / Undo Move
   notify: (n) => ipcRenderer.send('notify', n),
   detectAgents: () => ipcRenderer.invoke('agents:detect'), // first run

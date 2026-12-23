@@ -46,13 +46,20 @@ const AGENTS = {
     unattended: [],
     modelFlag: '--model',
     prompts: [
-      // Not seen on this Mac in this work (the folders used were already trusted): matched on its wording as
-      // Claude Code's docs give it. If the screen does not match, nothing is pressed.
-      { id: 'trust', match: /Do you trust the files in this folder\?|Do you trust the contents of this directory\?/i, what: 'Claude Code asks whether it may work in this folder',
-        answers: { yes: 'enter', no: 'esc' }, safe: 'yes', needsAllow: true },
+      // Seen with Claude Code 2.1.353 on this Mac (20 Dec 2026, scripts/fixtures/agents/claude-trust.txt): "Trust this folder?" with
+      // "❯ No, exit" HIGHLIGHTED and "Yes, I trust this folder" below it, so Enter alone means NO. The key to answer yes is not a
+      // fixed key but "move the highlight to the Yes line, then Enter": keysFor() reads the screen for it (verified: down, enter).
+      // The old wording is kept in case an older version shows it.
+      { id: 'trust', match: /Trust this folder\?|Do you trust the files in this folder\?|Do you trust the contents of this directory\?/i, what: 'Claude Code asks whether it may work in this folder',
+        options: { yes: /Yes, I trust|Yes, proceed/i, no: /No, exit/i }, answers: { yes: ['(select)', 'enter'], no: ['esc'] }, safe: 'yes', needsAllow: true },
+      // Seen with 2.1.353: "Do you want to proceed?" with "❯ 1. Yes" highlighted, "2. Yes, and always allow ...", "3. ... auto mode",
+      // "4. No", and "esc to cancel" (esc: "Interrupted · What should Claude do instead?"; verified). Enter on the default is Yes.
+      { id: 'approval', match: /Do you want to (?:proceed|make this edit|create|overwrite|allow)[^\n]*\?/i, what: 'Claude Code asks to run a command or change a file',
+        options: { yes: /^\s*1\.\s*Yes\b/i, no: /^\s*\d\.\s*No\b/i }, answers: { yes: ['(select)', 'enter'], no: ['esc'] }, safe: 'no', needsAllow: true },
     ],
     firstChar: { '!': 'Claude Code runs a line that starts with "!" as a shell command, not as a task', '/': 'Claude Code treats a line that starts with "/" as a slash command and opens its command list: Enter would pick a suggestion instead of sending the text' },
-    footers: [/\? for shortcuts/i, /shift\+tab to cycle/i, /esc to interrupt/i],
+    // Claude Code 2.1.353's footer lines: "⏵⏵ auto mode on (shift+tab to cycle) · ← for agents", "⏸ manual mode on · esc to interrupt", an advisor notice.
+    footers: [/\? for shortcuts/i, /shift\+tab to cycle/i, /esc to interrupt/i, /(?:auto|manual|plan) mode on/i, /accept edits on/i, /for agents/i, /Advisor is deprecated/i],
     // claude -p "<task>" prints the answer and exits; the task comes on stdin.
     exec: (o) => ['claude', '-p', ...(o.model ? ['--model', o.model] : [])],
     execNote: 'claude -p runs one task and prints the answer',
@@ -60,22 +67,94 @@ const AGENTS = {
   },
 };
 
-// 'codex', 'Codex', '-codex', a path, or a command line that starts with one of them → the table key, or ''.
-function agentOf(name) {
-  const w = String(name || '').trim().split(/\s+/)[0] || '';
-  const base = w.replace(/^-/, '').replace(/^.*\//, '').toLowerCase();
-  return AGENTS[base] ? base : '';
+// Which agent is this? From the process name AND the command line, however it is named or launched. Real examples (20 Dec 2026,
+// scripts/fixtures/agents/process-names.json): Claude Code 2.1.353 is a process named "claude.exe" (the native binary
+// .../@anthropic-ai/claude-code/bin/claude.exe) whose command line reads "claude --model sonnet"; Codex 0.179.0 is "codex" run from
+// .../@openai/codex-darwin-arm64/vendor/.../bin/codex. Also handled: a versioned or platform-suffixed binary (claude-2.1.353,
+// codex-aarch64-apple-darwin), a launcher script (claude.sh, codex.js), node or another interpreter running the CLI, a wrapper
+// (env, sudo, nohup, npx, bash script). A program that merely MENTIONS the word (vim ~/notes/claude/todo, less claude.log) is not one.
+const WRAPPERS = new Set(['node', 'nodejs', 'bun', 'deno', 'env', 'sudo', 'nohup', 'time', 'exec', 'npx', 'bunx', 'pnpm', 'yarn', 'sh', 'bash', 'zsh', 'dash', 'caffeinate', 'arch', 'command']);
+const stem = (w) => String(w || '').replace(/^-/, '').replace(/^.*\//, '').toLowerCase().replace(/\.(?:exe|sh|js|mjs|cjs|bin|app)$/, '');
+function nameHit(w) {
+  const s = stem(w);
+  for (const k of Object.keys(AGENTS)) {
+    if (s === k || new RegExp(`^${k}[-_.@]`).test(s)) return k; // claude, claude-2.1.353, claude-code, codex-aarch64-apple-darwin
+  }
+  return '';
+}
+function pathHit(text) {
+  if (/(?:^|\/)@anthropic-ai\/claude-code(?:\/|$)|(?:^|\/)claude-code\/(?:cli|bin)|\/claude\/versions\/[\w.-]+(?:\s|$)/i.test(text)) return 'claude';
+  if (/(?:^|\/)@openai\/codex(?:[-\w]*)\/|\/codex-(?:darwin|linux)-[\w]+\/vendor\//i.test(text)) return 'codex';
+  return '';
+}
+function agentOf(name, cmd) {
+  const proc = String(name || '').trim();
+  const line = String(cmd == null ? '' : cmd).trim();
+  const words = (s) => s.split(/\s+/).filter(Boolean);
+  // 1. the process name itself ("claude.exe", "codex")
+  const byName = nameHit(words(proc)[0]);
+  if (byName) return byName;
+  // 2. the command line: the program, or the program a wrapper runs (skipping options and VAR=value words)
+  for (const text of [proc, line]) {
+    const ws = words(text);
+    for (let i = 0; i < Math.min(ws.length, 6); i++) {
+      const w = ws[i];
+      if (/^-/.test(w) && i > 0) continue;
+      if (/^\w+=/.test(w)) continue;
+      const hit = nameHit(w);
+      if (hit) return hit;
+      if (i === 0 || !WRAPPERS.has(stem(ws[i - 1]))) { if (!WRAPPERS.has(stem(w))) break; }
+    }
+  }
+  // 3. a path that names the program's package, whatever runs it (node .../@anthropic-ai/claude-code/cli.js)
+  return pathHit(`${proc} ${line}`);
 }
 
-// Which known prompt does this screen show? → { id, what, answers, safe, needsAllow } or null.
+// ----- Reading a question's options off the screen -----
+const FOOTER_LINE = /enter to confirm|esc to cancel|tab to amend|press enter to confirm|enter continue|esc back/i;
+const MARKER = /^\s*[❯›>]\s?/;
+// The option lines of a question: the block of non-blank lines just above its key-hint footer line (and below the question).
+function optionLines(lines, questionRe) {
+  let foot = -1;
+  lines.forEach((l, i) => { if (FOOTER_LINE.test(l)) foot = i; });
+  if (foot < 0) return [];
+  const out = [];
+  let k = foot - 1;
+  while (k >= 0 && !lines[k].trim()) k--;
+  for (; k >= 0 && lines[k].trim() && !questionRe.test(lines[k]) && !/^[─╌━]+$/.test(lines[k].trim()); k--) out.unshift(lines[k]);
+  return out;
+}
+// Concrete keys for one answer of a prompt on THIS screen, or null when they can't be told. '(select)' means "move the highlight
+// to the option that is that answer": the highlighted option is the one with the marker (❯ or ›), so on Claude Code's trust
+// question ("❯ No, exit" highlighted, "Yes, I trust this folder" below) yes is down, enter, and never plain enter (which is No).
+function keysFor(def, screen, answer) {
+  const keys = def.answers[answer];
+  if (keys === undefined) return null;
+  const list = [].concat(keys);
+  if (!list.includes('(select)')) return list;
+  const lines = String(screen || '').split('\n').slice(-30);
+  const opts = optionLines(lines, def.match);
+  const cur = opts.findIndex((l) => MARKER.test(l));
+  const want = def.options && def.options[answer] ? opts.findIndex((l) => def.options[answer].test(l.replace(MARKER, ''))) : -1;
+  if (cur < 0 || want < 0) return null;
+  const move = want > cur ? Array(want - cur).fill('down') : Array(cur - want).fill('up');
+  return list.flatMap((k) => (k === '(select)' ? move : [k]));
+}
+
+// Which known prompt does this screen show? → { id, what, answers, safe, needsAllow } or null. `answers` maps each answer to the
+// exact keys to press, as text ("down enter"); an answer whose keys can't be read off this screen is left out.
 // Looks at the last 30 lines only, so a prompt that has been answered and scrolled up is not seen again.
 function promptOn(agent, screen) {
   const a = AGENTS[agent];
   if (!a) return null;
   const tail = String(screen || '').split('\n').slice(-30).join('\n');
   const hit = a.prompts.find((p) => p.match.test(tail));
-  return hit ? { id: hit.id, what: hit.what, answers: hit.answers, safe: hit.safe, needsAllow: hit.needsAllow } : null;
+  if (!hit) return null;
+  const answers = {};
+  for (const k of Object.keys(hit.answers)) { const ks = keysFor(hit, screen, k); if (ks) answers[k] = ks.join(' '); }
+  return { id: hit.id, what: hit.what, answers, safe: hit.safe, needsAllow: hit.needsAllow };
 }
+const questionOf = promptOn;
 
 // Would this text, typed into the agent, be taken as something other than a task? → a sentence, or ''.
 function firstCharProblem(agent, text) {
@@ -121,4 +200,4 @@ function execCommand(agent, { task, out, cwd, unattended = true, model }) {
   return { line, note: a.execNote };
 }
 
-module.exports = { AGENTS, agentOf, promptOn, firstCharProblem, isFooter, reportsState, interactiveCommand, execCommand, shq };
+module.exports = { AGENTS, agentOf, promptOn, questionOf, keysFor, firstCharProblem, isFooter, reportsState, interactiveCommand, execCommand, shq };

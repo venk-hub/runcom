@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Module "rulings" (Saved answers). Only the appearances' variables. */
+.ft-mod-rulings .ft-body:focus, .ft-slot.ft-mod-rulings:focus { outline: 2px solid var(--neon); outline-offset: -2px; }
+.ft-mod-rulings h2.rl-title { margin: 0 0 8px; font-size: 14px; color: var(--strong); }
+.ft-mod-rulings h3.rl-sub { margin: 14px 0 0; font-size: 12px; color: var(--strong); }
+.ft-mod-rulings p { margin: 6px 0; }
+.ft-mod-rulings .rl-dim { color: var(--dim); font-size: 11px; }
+.ft-mod-rulings .rl-strong { color: var(--strong); }
+.ft-mod-rulings .rl-warn { color: var(--amber); }
+.ft-mod-rulings .rl-list { margin-top: 10px; }
+.ft-mod-rulings .rl-item { border-top: 1px solid var(--line2); padding: 10px 6px; overflow-wrap: anywhere; }
+.ft-mod-rulings .rl-row:focus { outline: 2px solid var(--neon); outline-offset: -2px; background: var(--bg2); }
+.ft-mod-rulings .rl-row:focus .rl-dim { color: var(--fg); }
+.ft-mod-rulings pre.rl-cmd { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, Menlo, monospace); color: var(--fg); }
+.ft-mod-rulings .rl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ft-mod-rulings .rl-btn { font: inherit; font-size: 11px; color: var(--fg); background: var(--bg2); border: 1px solid var(--edge); border-radius: 5px; padding: 5px 10px; cursor: pointer; }
+.ft-mod-rulings .rl-btn:focus-visible, .ft-mod-rulings .rl-btn:focus { outline: 2px solid var(--neon); outline-offset: 1px; }
+.ft-mod-rulings .rl-link { background: transparent; text-decoration: underline; }
+.ft-slot.ft-mod-rulings .rl-card { border: 1px solid var(--amber); border-radius: 8px; margin: 4px 0; padding: 10px 12px; max-height: 40vh; overflow: auto; color: var(--fg); overflow-wrap: anywhere; }
+.ft-slot.ft-mod-rulings .rl-eyebrow { color: var(--amber); }
+/* offers appear while Decide is open: keep them above its dimming (surfaces are 45) */
+body:has(> #ft-deck) .ft-slot.ft-mod-rulings { position: relative; z-index: 46; background: var(--bg1); }

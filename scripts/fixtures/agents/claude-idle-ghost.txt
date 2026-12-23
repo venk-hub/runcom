@@ -1,0 +1,11 @@
+user@mac w1 % claude --model sonnet
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Sonnet 5.5 with medium effort · Claude plan
+ ▝▝   ▝▝   /private/tmp/rct-agents/w1
+
+
+──────────────────────────────────────────────────────────────────────────────────────
+❯ Try "edit <filepath> to…"
+──────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents
+                         Advisor is deprecated and turns off on January 5 · /advisor
