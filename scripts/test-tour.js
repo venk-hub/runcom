@@ -19,6 +19,13 @@ test('the tour: Enter, ⌘J, ⌘↵ and ⌘P each do what the coach card says, w
     const coachText = () => { const c = document.querySelector('.fr-coach'); return c ? c.querySelector('.fr-cb').textContent : ''; };
     await sleep(1500);
     commands.demo(); await sleep(800);
+    // What each tile said it was doing, each time it changed: the failure message shows it (a slow machine differs).
+    const t0 = Date.now(); let last = ''; out.timeline = [];
+    const rec = setInterval(() => {
+      if (!demo || !demo.tab) return;
+      const line = demo.tab.panes.map((p) => [p.id, (currentStatus(p) || {}).cls || '-', p.attn || '-', p.proto || '-'].join(':')).join(' ') + ' seen=' + [...demo.seen].join('');
+      if (line !== last) { last = line; out.timeline.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + line); }
+    }, 100);
     document.querySelector('.fr-demo [data-agent="stand-in"]').click();
     document.querySelector('.fr-demo [data-act="start"]').click();
     // Step 0: the request is typed for you and the coach says to press Enter; Enter goes to the driver pane.
@@ -76,6 +83,7 @@ test('the tour: Enter, ⌘J, ⌘↵ and ⌘P each do what the coach card says, w
     commands.project(); await sleep(800);
     out.endCardClosed = !document.getElementById('fr-end');
     out.projectAsked = !!document.getElementById('fr-code') || !!document.querySelector('.palette, #palette, .picker');
+    clearInterval(rec);
     return JSON.stringify(out);
   })()`;
   const r = await runApp({ profile: 'fresh', js, timeout: 140000, delay: 135000, env: { GRIDTERM_AUTO_CONFIRM: 'yes' } });
