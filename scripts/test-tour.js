@@ -68,7 +68,7 @@ test('the tour: Enter, ⌘J, ⌘↵ and ⌘P each do what the coach card says, w
     commands.zoom(); await sleep(900);
     out.back = coachText();                                   // zoomed and back again
     // The end card says "Open my own project ⌘P": the key must do it.
-    document.querySelector('.fr-coach [data-act="go"]').click();
+    document.querySelector('.fr-coach [data-act="go"]')?.click();   // no button: a step stalled; the assertions below say which
     await sleep(500);
     out.endCard = !!document.getElementById('fr-end');
     commands.project(); await sleep(800);
