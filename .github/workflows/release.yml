@@ -1,6 +1,7 @@
 # Release workflow for Runcom.
 # On a v* tag: run the selftest, build the release architectures (Apple Silicon only while Intel is paused; list in package.json "gridterm"."releaseArchs"), wrap each in a DMG, write SHA256SUMS,
-# and create a DRAFT GitHub release. Nothing is published automatically: a person reviews the draft and publishes it.
+# and check them. It never creates or changes a GitHub release or its files: the token can only read, and nothing is
+# uploaded. A person builds, signs and publishes the release.
 # Signing and notarization run only if the secrets exist (see "Signing" below); otherwise the build is unsigned and says so.
 #
 # Signing: create a GitHub environment named "release" (required reviewer = maintainer, tags v* only) holding
@@ -41,8 +42,6 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 60
     environment: release
-    permissions:
-      contents: write
     env:
       HAVE_CERT: ${{ secrets.MACOS_CERT_P12_BASE64 != '' }}
       HAVE_NOTARY: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' }}
@@ -105,21 +104,8 @@ jobs:
             for a in $(node -p "((require('./package.json').gridterm||{}).releaseArchs||['arm64']).join(' ')"); do spctl -a -vvv -t exec "dist/$P-darwin-$a/$P.app"; done
           fi
 
-      - name: Create DRAFT release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          VERSION="${TAG#v}"
-          P=$(node -p "require('./package.json').productName")
-          {
-            if [ "$HAVE_CERT" != "true" ]; then echo "> **UNSIGNED BUILD.** Not notarized; do not publish as an official release."; echo; fi
-            awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## / {f=0} f' CHANGELOG.md
-            echo
-            echo "Verify your download: \`shasum -a 256 -c SHA256SUMS\` (in the folder with the DMG)."
-          } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --draft --verify-tag --title "$P $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            dist/"$P"-"$VERSION"-*.dmg dist/SHA256SUMS
+      - name: Show the checksums of what was built
+        run: cat dist/SHA256SUMS
 
       - name: Clean up signing material
         if: always()
